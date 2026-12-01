@@ -1,5 +1,5 @@
 local SCRIPT_NAME = "港猫的通缉Wanted"
-local SCRIPT_VERSION = "v7.1"
+local SCRIPT_VERSION = "v7.3"
 
 local imgUrl = "https://raw.githubusercontent.com/ggsq1741-debug/cQ/refs/heads/main/6979f443-2573-4441-a216-64c1eb2ee5df.png"
 local fileName = "ouro_toggle_img.png"
@@ -70,11 +70,8 @@ local UIS=game:GetService("UserInputService")
 local RS=game:GetService("ReplicatedStorage")
 local LP=Players.LocalPlayer
 
-local function N(t,c,d) Library:Notify({Title=t or "通知",Content=c or "",Type="Info",Duration=d or 3}) end
+local function N(t,c,d) Library:Notify({Title=t or "通知",Content=c or "这或许是最后一次更新",Type="Info",Duration=d or 3}) end
 
--- ==========================================
--- 合并的单层 meta hook
--- ==========================================
 local BLOCK_VEL, BLOCK_FLY = false, false
 do
     local m = getrawmetatable(game)
@@ -92,38 +89,8 @@ do
     setreadonly(m, true)
 end
 
--- 目标玩家加入提示
-do
-    local T={"Suponjibobu00","YK666308","某某某3"}; local S={}
-    for _,n in ipairs(T) do S[string.lower(n)]=n end
-    local function show(name)
-        local g=LP:WaitForChild("PlayerGui"); local old=g:FindFirstChild("TgtNotify"); if old then old:Destroy() end
-        local sg=Instance.new("ScreenGui"); sg.Name="TgtNotify"; sg.ResetOnSpawn=false; sg.IgnoreGuiInset=true; sg.Parent=g
-        local f=Instance.new("Frame"); f.Size=UDim2.new(0,400,0,80); f.Position=UDim2.new(0.5,-200,0,50)
-        f.BackgroundColor3=Color3.fromRGB(30,30,30); f.BackgroundTransparency=0.2; f.BorderSizePixel=0; f.Parent=sg
-        Instance.new("UICorner",f).CornerRadius=UDim.new(0,12)
-        local st=Instance.new("UIStroke",f); st.Color=Color3.fromRGB(255,80,80); st.Thickness=2
-        local t1=Instance.new("TextLabel",f); t1.Size=UDim2.new(1,0,0,30); t1.Position=UDim2.new(0,0,0,8)
-        t1.BackgroundTransparency=1; t1.Text="目标玩家加入（作者/管理员）"; t1.TextColor3=Color3.fromRGB(255,80,80)
-        t1.TextSize=20; t1.Font=Enum.Font.GothamBold
-        local t2=Instance.new("TextLabel",f); t2.Size=UDim2.new(1,0,0,28); t2.Position=UDim2.new(0,0,0,40)
-        t2.BackgroundTransparency=1; t2.Text=name.." 加入了服务器！"; t2.TextColor3=Color3.new(1,1,1)
-        t2.TextSize=16; t2.Font=Enum.Font.Gotham
-        task.spawn(function()
-            f.BackgroundTransparency=1; t1.TextTransparency=1; t2.TextTransparency=1
-            for i=0,20 do local x=i/20; f.BackgroundTransparency=0.8-0.6*x; t1.TextTransparency=1-x; t2.TextTransparency=1-x; task.wait(0.01) end
-            task.wait(30)
-            for i=0,20 do local x=i/20; f.BackgroundTransparency=0.2+0.8*x; t1.TextTransparency=x; t2.TextTransparency=x; task.wait(0.01) end
-            sg:Destroy()
-        end)
-        local s=Instance.new("Sound",sg); s.SoundId="rbxassetid://4590662766"; s.Volume=0.9; s:Play()
-    end
-    local function chk(p) if S[string.lower(p.Name)] then show(p.Name) end end
-    for _,p in ipairs(Players:GetPlayers()) do chk(p) end
-    Players.PlayerAdded:Connect(chk)
-end
 
-Library:Notify({Title="更新",Content="2026/11/20更新枪械属性全部修改",Type="Success",Duration=15})
+Library:Notify({Title="更新",Content="2026/12/2更新车辆控制/也许是我最后一次更新",Type="Success",Duration=35})
 -- ==========================================
 -- 玩家 Tab
 -- ==========================================
@@ -1793,7 +1760,85 @@ do
     PG_Car_R:CreateSlider({Name="平滑程度",Range={0,0.9},Increment=0.05,CurrentValue=0.3,Flag="CamStabSmooth",Callback=function(v) S.Smooth=v end})
     PG_Car_R:CreateButton({Name="飞车脚本",Callback=function() task.spawn(function() loadstring(game:HttpGet("https://raw.githubusercontent.com/ggsq1741-debug/cQ/refs/heads/main/GUI.lua"))() end) end})
 end
+-- ==========================================
+-- 车辆加速（移植进「车辆化」Tab）
+-- ==========================================
+local PG_Car_L2 = CarTab:AddLeftGroupbox({Name="车辆加速",Icon="gauge"})
+local PG_Car_R2 = CarTab:AddRightGroupbox({Name="加速参数",Icon="sliders"})
+do
+    local VEH = { on = true, mul = 1.6, resp = 4, cap = 170, strict = true }
+    ;(getgenv and getgenv() or _G).VehBoost = VEH
 
+    local function findMySeat()
+        local ch = LP.Character
+        local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+        local seat = hum and hum.SeatPart
+        if not seat or not seat:IsA("VehicleSeat") then return nil end
+        if not VEH.strict then return seat end
+        local cur = seat.Parent
+        while cur do
+            if cur:IsA("Model") and cur:GetAttribute("ownerId") == LP.UserId then return seat end
+            cur = cur.Parent
+        end
+        return nil
+    end
+
+    local function setForwardSpeed(target)
+        local seat = findMySeat()
+        if not seat then return false end
+        local look = seat.CFrame.LookVector
+        local v = seat.AssemblyLinearVelocity
+        local cur = look:Dot(v)
+        seat.AssemblyLinearVelocity = v + look * (target - cur)
+        return true
+    end
+
+    RunService.Heartbeat:Connect(function(dt)
+        if not VEH.on then return end
+        local seat = findMySeat()
+        if not seat then return end
+        local look = seat.CFrame.LookVector
+        local v = seat.AssemblyLinearVelocity
+        local cur = look:Dot(v)
+        local want
+        if VEH.mul <= 1 then
+            want = cur
+        else
+            if cur <= 1 then return end
+            want = math.min(cur * VEH.mul, VEH.cap)
+        end
+        local delta = (want - cur) * math.min(1, dt * VEH.resp)
+        if math.abs(delta) > 0.05 then
+            seat.AssemblyLinearVelocity = v + look * delta
+        end
+    end)
+
+    PG_Car_L2:CreateToggle({Name="开启车辆加速",CurrentValue=true,Flag="VehBoostOn",Callback=function(v) VEH.on=v end})
+    PG_Car_L2:CreateButton({Name="恢复默认（车速降到 30）",Callback=function()
+        VEH.mul, VEH.resp, VEH.cap = 1.6, 4, 170
+        local seat = findMySeat()
+        if seat then
+            local look = seat.CFrame.LookVector
+            local v = seat.AssemblyLinearVelocity
+            local cur = look:Dot(v)
+            seat.AssemblyLinearVelocity = v + look * (math.min(cur, 30) - cur)
+        end
+    end})
+    PG_Car_L2:CreateButton({Name="停车（车速归零）",Callback=function()
+        setForwardSpeed(0)
+    end})
+
+    PG_Car_R2:CreateSlider({Name="速度倍率",Range={1,3},Increment=0.1,CurrentValue=1.6,Flag="VehBoostMul",Callback=function(v)
+        VEH.mul = math.clamp(tonumber(v) or 1.6, 1, 3)
+    end})
+    PG_Car_R2:CreateSlider({Name="加速响应",Range={1,10},Increment=1,CurrentValue=4,Flag="VehBoostResp",Callback=function(v)
+        VEH.resp = math.clamp(tonumber(v) or 4, 1, 10)
+    end})
+    PG_Car_R2:CreateSlider({Name="速度上限",Range={60,400},Increment=5,CurrentValue=170,Flag="VehBoostCap",Callback=function(v)
+        VEH.cap = math.clamp(tonumber(v) or 170, 60, 400)
+    end})
+    PG_Car_R2:CreateToggle({Name="只加速自己的车（严格）",CurrentValue=true,Flag="VehBoostStrict",Callback=function(v) VEH.strict=v end})
+end
 -- ==========================================
 -- 自动农场 Tab（启停式循环）
 -- ==========================================
