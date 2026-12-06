@@ -1,28 +1,25 @@
 local SCRIPT_NAME = "港猫的通缉Wanted"
 local SCRIPT_VERSION = "v7.3"
 
-local imgUrl = "https://raw.githubusercontent.com/ggsq1741-debug/cQ/refs/heads/main/6979f443-2573-4441-a216-64c1eb2ee5df.png"
-local fileName = "ouro_toggle_img.png"
-local customIcon = "rbxassetid://73134605071861"
+local Library
+local Window
 
-if writefile and getcustomasset then
-    pcall(function()
-        if isfile(fileName) then delfile(fileName) end
-        writefile(fileName, game:HttpGet(imgUrl))
-        customIcon = getcustomasset(fileName)
-    end)
-end
-
-local Library, Window
+-- Load the UI library. If you want to put code on your github just open this url and copy paste it.
 local ok, result = pcall(function()
-    local url = "https://raw.githubusercontent.com/ggsq1741-debug/cQ/refs/heads/main/ouroboros_ui.lua?cb=" .. tostring(os.time())
-    local chunk, e = loadstring(game:HttpGet(url))
-    if type(chunk) ~= "function" then error("lib compile: "..tostring(e),0) end
+    local url = "https://raw.githubusercontent.com/sixfourshi/Games/refs/heads/main/fip?cb=" .. tostring(os.time())
+    local chunk, compileErr = loadstring(game:HttpGet(url))
+    if type(chunk) ~= "function" then
+        error("library failed to compile: " .. tostring(compileErr), 0)
+    end
     local lib = chunk()
-    if type(lib) ~= "table" then error("lib not table",0) end
+    if type(lib) ~= "table" then
+        error("library file did not return a table", 0)
+    end
     return lib
 end)
-if not ok then error("UI失败: "..tostring(result),0) end
+if not ok then
+    error("failed to load UI library: " .. tostring(result), 0)
+end
 Library = result
 Library:SetDefaultTheme("Midnight")
 
@@ -567,6 +564,7 @@ end
 
 -- 写入状态缓存：避免每 2 秒重复写属性（减少同步流量 + 降低被盯风险）
 local AppliedState = {}   -- [hrp] = {s=,t=,c=,m=}
+local watchedRoot = setmetatable({}, { __mode = "k" })
 
 local function applyRangePart(hrp, s, cfg)
     saveOrig(hrp)
@@ -574,13 +572,20 @@ local function applyRangePart(hrp, s, cfg)
     local c = cfg.Color or Color3.fromRGB(190,190,190)
     local m = cfg.Material
 
+    local target = Vector3.new(s, s, s)
     local st = AppliedState[hrp]
-    if st and st.s == s and st.t == t and st.c == c and st.m == m then
-        return   -- 完全一致，不重写
+    local cached = st and st.s == s and st.t == t and st.c == c and st.m == m
+    -- 走远/复活/服务器重置会把真实属性改回去，缓存命中也要核对一次
+    local actual = (hrp.Size == target)
+        and (hrp.Transparency == t)
+        and (hrp.Material == m)
+        and (hrp.CanCollide == false)
+    if cached and actual then
+        return
     end
     AppliedState[hrp] = { s = s, t = t, c = c, m = m }
 
-    hrp.Size         = Vector3.new(s,s,s)
+    hrp.Size         = target
     hrp.Transparency = t
     hrp.Color        = c
     hrp.Material     = m
@@ -640,6 +645,16 @@ local function applyForPlayer(p)
     local ch = p.Character
     local h = ch and ch:FindFirstChild("HumanoidRootPart")
     if not h then return end
+
+    -- 监听 Size 被改回（服务器重置/走远回来），立刻补一次
+    if not watchedRoot[h] then
+        watchedRoot[h] = true
+        pcall(function()
+            h:GetPropertyChangedSignal("Size"):Connect(function()
+                task.defer(function() applyForPlayer(p) end)
+            end)
+        end)
+    end
 
     if RangeA.Enabled and campMatch(p, RangeA.Camp) then
         pcall(applyRangePart, h, math.clamp(RangeA.Size,1,100), RangeA)
@@ -702,7 +717,7 @@ local function startRangeSweep()
     if rangeSweep then return end
     rangeSweep = task.spawn(function()
         while true do
-            task.wait(2)
+            task.wait(1)
             if RangeA.Enabled or RangeB.Enabled then
                 for _,p in ipairs(Players:GetPlayers()) do
                     if p ~= LP then applyForPlayer(p) end
