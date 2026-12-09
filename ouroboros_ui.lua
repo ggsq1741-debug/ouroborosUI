@@ -1,5 +1,5 @@
 local SCRIPT_NAME = "港猫的通缉Wanted"
-local SCRIPT_VERSION = "v7.5.1"
+local SCRIPT_VERSION = "v7.7.8"
 
 local Library
 local Window
@@ -39,6 +39,7 @@ Window = Library:CreateWindow({
 })
 
 local MainTab   = Window:CreateTab({ Name = "玩家",       Icon = "users" })
+local tankeTab   = Window:CreateTab({ Name = "新版本坦克设置",       Icon = "car" })
 local flupTab = Window:CreateTab({ Name = "防录屏设置选项",     Icon = "rbxassetid://7733655834" })
 local qiangTab = Window:CreateTab({ Name = "枪械属性修改",     Icon = "rbxassetid://140713420056179" })
 local hunhuanTab  = Window:CreateTab({ Name = "太极魂环",       Icon = "badge" })
@@ -67,7 +68,7 @@ local UIS=game:GetService("UserInputService")
 local RS=game:GetService("ReplicatedStorage")
 local LP=Players.LocalPlayer
 
-local function N(t,c,d) Library:Notify({Title=t or "通知",Content=c or "这或许是最后一次更新",Type="Info",Duration=d or 3}) end
+local function N(t,c,d) Library:Notify({Title=t or "通知",Content=c or "本次更新了远程吸取坦克无伤刷",Type="Info",Duration=d or 3}) end
 
 local BLOCK_VEL, BLOCK_FLY = false, false
 do
@@ -87,7 +88,7 @@ do
 end
 
 
-Library:Notify({Title="更新",Content="2026/12/2更新车辆控制/也许是我最后一次更新",Type="Success",Duration=35})
+Library:Notify({Title="更新",Content="2026/12/10本次更新了远程吸取坦克无伤",Type="Success",Duration=35})
 -- ==========================================
 -- 玩家 Tab
 -- ==========================================
@@ -3482,6 +3483,229 @@ do
         Callback = function()
             SR.on = false
             destroyRing()
+        end,
+    })
+end
+
+-- ==========================================
+-- 新版本坦克设置 (Tank ESP + 本地控制)
+-- ==========================================
+do
+    local TS = { ESP = false, Box = true, Name = true, Dist = true, Health = true, MaxDist = 600, BoxColor = Color3.fromRGB(255,70,70) }
+    local st = { found = false, hp = nil, maxhp = nil, dist = nil }
+
+    local tbox  = Drawing.new("Square"); tbox.Thickness = 1; tbox.Filled = false; tbox.Visible = false
+    local thpbg = Drawing.new("Square"); thpbg.Filled = true; thpbg.Color = Color3.new(0,0,0); thpbg.Visible = false
+    local thp   = Drawing.new("Square"); thp.Filled = true; thp.Color = Color3.fromRGB(60,255,90); thp.Visible = false
+    local tname = Drawing.new("Text"); tname.Size = 14; tname.Center = true; tname.Outline = true; tname.Color = Color3.new(1,1,1); tname.Visible = false
+    local thpt  = Drawing.new("Text"); thpt.Size = 13; thpt.Center = true; thpt.Outline = true; thpt.Color = Color3.new(1,1,1); thpt.Visible = false
+    local tdist = Drawing.new("Text"); tdist.Size = 12; tdist.Center = true; tdist.Outline = true; tdist.Color = Color3.fromRGB(220,220,220); tdist.Visible = false
+
+    local function tankHide()
+        tbox.Visible = false; thpbg.Visible = false; thp.Visible = false
+        tname.Visible = false; thpt.Visible = false; tdist.Visible = false
+    end
+
+    local function tankFind()
+        local mobs = workspace:FindFirstChild("Mobs")
+        if mobs then
+            local t = mobs:FindFirstChild("Tank")
+            if t and t:IsA("Model") then return t end
+            for _, d in ipairs(mobs:GetDescendants()) do
+                if d.Name == "Tank" and d:IsA("Model") then return d end
+            end
+        end
+        local t = workspace:FindFirstChild("Tank", true)
+        if t and t:IsA("Model") then return t end
+        return nil
+    end
+
+    local function tnum(v) return type(v) == "number" and v or nil end
+
+    local function tankHealth(mob)
+        local hum = mob:FindFirstChildOfClass("Humanoid")
+        if hum then return hum.Health, hum.MaxHealth end
+        local h, m
+        for _, k in ipairs({"Health","health","HP","Hp","hp","CurrentHealth","currentHealth","Vitality"}) do h = h or tnum(mob:GetAttribute(k)) end
+        for _, k in ipairs({"MaxHealth","maxHealth","MaxHP","maxHp","maxhp","MaxVitality"}) do m = m or tnum(mob:GetAttribute(k)) end
+        if h then return h, m or h end
+        local cur, mx
+        for _, d in ipairs(mob:GetDescendants()) do
+            if d:IsA("ValueBase") and tnum(d.Value) then
+                local n = d.Name:lower()
+                if n:find("max") and (n:find("hp") or n:find("health")) then mx = mx or d.Value
+                elseif (n:find("hp") or n:find("health")) then cur = cur or d.Value end
+            end
+        end
+        if cur then return cur, mx or cur end
+        for _, d in ipairs(mob:GetDescendants()) do
+            if d:IsA("TextLabel") then
+                local a, b = string.match(d.Text, "(%d+%.?%d*)%s*/%s*(%d+%.?%d*)")
+                if a and b then return tonumber(a), tonumber(b) end
+            end
+        end
+        return nil, nil
+    end
+
+    local function tproj(p)
+        local sp = workspace.CurrentCamera:WorldToViewportPoint(p)
+        if sp.Z <= 0 then return nil end
+        return Vector2.new(sp.X, sp.Y)
+    end
+
+    RunService.RenderStepped:Connect(function()
+        st.found = false
+        if not TS.ESP then tankHide() return end
+        local mob = tankFind()
+        if not mob then tankHide() return end
+        local cam = workspace.CurrentCamera
+        local okb, cf, size = pcall(function() local c, s = mob:GetBoundingBox(); return c, s end)
+        if not okb or not cf then tankHide() return end
+        local dist = (cam.CFrame.Position - cf.Position).Magnitude
+        st.found = true; st.dist = dist
+        if dist > TS.MaxDist then tankHide() return end
+        local hx, hy, hz = size.X/2, size.Y/2, size.Z/2
+        local pts = {}
+        for _, sx in ipairs({-1,1}) do for _, sy in ipairs({-1,1}) do for _, sz in ipairs({-1,1}) do
+            local sp = tproj(cf * Vector3.new(sx*hx, sy*hy, sz*hz))
+            if sp then pts[#pts+1] = sp end
+        end end end
+        if #pts < 4 then tankHide() return end
+        local minX, minY, maxX, maxY = math.huge, math.huge, -math.huge, -math.huge
+        for _, p in ipairs(pts) do
+            if p.X < minX then minX = p.X end
+            if p.Y < minY then minY = p.Y end
+            if p.X > maxX then maxX = p.X end
+            if p.Y > maxY then maxY = p.Y end
+        end
+        local w, hgt = maxX - minX, maxY - minY
+        if w < 1 or hgt < 1 then tankHide() return end
+        if TS.Box then
+            tbox.Color = TS.BoxColor
+            tbox.Position = Vector2.new(minX, minY); tbox.Size = Vector2.new(w, hgt); tbox.Visible = true
+        else tbox.Visible = false end
+        local hp, maxhp = tankHealth(mob); st.hp = hp; st.maxhp = maxhp
+        if TS.Health then
+            local bx = minX - 7
+            if hp and maxhp and maxhp > 0 then
+                local ratio = math.clamp(hp / maxhp, 0, 1)
+                thpbg.Position = Vector2.new(bx, minY); thpbg.Size = Vector2.new(4, hgt); thpbg.Visible = true
+                local fh = math.max(1, hgt * ratio)
+                thp.Position = Vector2.new(bx, minY + (hgt - fh)); thp.Size = Vector2.new(4, fh); thp.Visible = true
+                thpt.Text = string.format("%d / %d", math.floor(hp + 0.5), math.floor(maxhp + 0.5))
+            else
+                thpbg.Visible = false; thp.Visible = false; thpt.Text = "HP ?"
+            end
+            thpt.Position = Vector2.new((minX+maxX)/2, minY + hgt + 2); thpt.Visible = true
+        else
+            thpbg.Visible = false; thp.Visible = false; thpt.Visible = false
+        end
+        if TS.Name then
+            tname.Text = mob.Name; tname.Position = Vector2.new((minX+maxX)/2, minY - 18); tname.Visible = true
+        else tname.Visible = false end
+        if TS.Dist then
+            tdist.Text = math.floor(dist + 0.5) .. " studs"; tdist.Position = Vector2.new((minX+maxX)/2, minY + hgt + 18); tdist.Visible = true
+        else tdist.Visible = false end
+    end)
+
+    -- 本地控制
+    local ctrl = { Lock = false, Target = nil }
+    local function tankPivot(mob)
+        local okp, p = pcall(function() return mob:GetPivot() end)
+        if okp and p then return p end
+        local pr = mob.PrimaryPart or mob:FindFirstChildWhichIsA("BasePart")
+        return pr and pr.CFrame or nil
+    end
+    RunService.Heartbeat:Connect(function()
+        if not ctrl.Lock or not ctrl.Target then return end
+        local mob = tankFind(); if not mob then return end
+        pcall(function() mob:PivotTo(ctrl.Target) end)
+    end)
+    local function tankBoom()
+        local cam = workspace.CurrentCamera
+        local origin = cam.CFrame.Position
+        local dir = cam.CFrame.LookVector
+        local rp = RaycastParams.new()
+        rp.FilterType = Enum.RaycastFilterType.Exclude
+        rp.FilterDescendantsInstances = { LP.Character }
+        local res = workspace:Raycast(origin, dir * 500, rp)
+        local pos = res and res.Position or (origin + dir * 40)
+        local ex = Instance.new("Explosion")
+        ex.Position = pos; ex.BlastRadius = 20; ex.BlastPressure = 0; ex.DestroyJointRadiusPercent = 0
+        ex.Parent = workspace
+    end
+
+    local TG_E = tankeTab:AddLeftGroupbox({ Name = "坦克 ESP", Icon = "eye" })
+    TG_E:CreateToggle({ Name = "启用坦克 ESP", CurrentValue = false, Flag = "TANK_ESP", Callback = function(v) TS.ESP = v end })
+    TG_E:CreateToggle({ Name = "方框", CurrentValue = true, Flag = "TANK_BOX", Callback = function(v) TS.Box = v end })
+    TG_E:CreateToggle({ Name = "名称", CurrentValue = true, Flag = "TANK_NAME", Callback = function(v) TS.Name = v end })
+    TG_E:CreateToggle({ Name = "距离", CurrentValue = true, Flag = "TANK_DIST", Callback = function(v) TS.Dist = v end })
+    TG_E:CreateToggle({ Name = "血量条", CurrentValue = true, Flag = "TANK_HP", Callback = function(v) TS.Health = v end })
+    TG_E:CreateSlider({ Name = "最大绘制距离", Range = { 100, 2000 }, Increment = 50, CurrentValue = 600, Flag = "TANK_MAXDIST", Callback = function(v) TS.MaxDist = v end })
+    TG_E:CreateDropdown({
+        Name = "方框颜色",
+        Options = { "红", "绿", "青", "白" },
+        CurrentOption = "红",
+        AllowNone = false,
+        Flag = "TANK_COLOR",
+        Callback = function(opt)
+            local c = type(opt) == "table" and opt[1] or opt
+            if c == "红" then TS.BoxColor = Color3.fromRGB(255,70,70)
+            elseif c == "绿" then TS.BoxColor = Color3.fromRGB(70,255,90)
+            elseif c == "青" then TS.BoxColor = Color3.fromRGB(70,220,255)
+            else TS.BoxColor = Color3.fromRGB(255,255,255) end
+        end,
+    })
+
+    local TG_C = tankeTab:AddRightGroupbox({ Name = "坦克本地控制", Icon = "hand" })
+    TG_C:CreateToggle({
+        Name = "冻结 / 锁定坦克位置",
+        CurrentValue = false,
+        Flag = "TANK_LOCK",
+        Callback = function(v)
+            ctrl.Lock = v
+            if v then
+                local m = tankFind(); ctrl.Target = m and tankPivot(m) or nil
+                N("坦克", "已锁定坦克 (本地)")
+            else
+                ctrl.Target = nil; N("坦克", "解除锁定")
+            end
+        end,
+    })
+    TG_C:CreateButton({
+        Name = "传送到我面前",
+        Icon = "arrow-down-to-line",
+        Callback = function()
+            local mob = tankFind()
+            local ch = LP.Character
+            local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
+            if not mob or not hrp then N("坦克", "没找到坦克或角色", 3) return end
+            ctrl.Target = hrp.CFrame * CFrame.new(0, 0, -12)
+            ctrl.Lock = true
+            N("坦克", "已本地移到你面前 (仅你可见)")
+        end,
+    })
+    TG_C:CreateButton({
+        Name = "解除锁定",
+        Icon = "lock-open",
+        Callback = function() ctrl.Lock = false; ctrl.Target = nil end,
+    })
+    TG_C:CreateButton({
+        Name = "视线前方引爆 (本地特效)",
+        Icon = "bomb",
+        Callback = function() tankBoom(); N("坦克", "本地爆炸: 有画面无伤害, 别人看不到") end,
+    })
+    TG_C:CreateStatusList({
+        Name = "坦克状态",
+        MaxRows = 3,
+        UpdateRate = 0.5,
+        Update = function()
+            local mob = tankFind()
+            return {
+                { Text = "Tank", Value = st.found and "已刷新" or "未找到" },
+                { Text = "血量", Value = st.hp and string.format("%d/%d", math.floor(st.hp+0.5), math.floor((st.maxhp or st.hp)+0.5)) or "?" },
+                { Text = "距离", Value = st.dist and (math.floor(st.dist+0.5) .. " studs") or "-" },
+            }
         end,
     })
 end
