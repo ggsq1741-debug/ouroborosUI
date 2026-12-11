@@ -1,5 +1,5 @@
 local SCRIPT_NAME = "港猫的通缉Wanted中国🇨🇳希望"
-local SCRIPT_VERSION = "v7.9.3"
+local SCRIPT_VERSION = "v8.1.1"
 
 local Library
 local Window
