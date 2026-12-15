@@ -1,5 +1,5 @@
 local SCRIPT_NAME = "港猫的通缉Wanted中国🇨🇳希望"
-local SCRIPT_VERSION = "v8.2.5"
+local SCRIPT_VERSION = "v8.9.1"
 
 local Library
 local Window
@@ -88,7 +88,7 @@ do
 end
 
 
-Library:Notify({Title="更新",Content="2026/12/13更新选项只绘制密码快速出售军事基地",Type="Success",Duration=35})
+Library:Notify({Title="更新",Content="12/15总之更新了更新了什么自己看",Type="Success",Duration=35})
 -- ==========================================
 -- 玩家 Tab
 -- ==========================================
@@ -3755,7 +3755,7 @@ end
 -- ==========================================
 local okIP, errIP = pcall(function()
     local cfg = { On = false, MaxDist = 300, From = "底部中间", OnlyPass = false }
-    print("[ItemESP] build-v3 已装载  (OnlyPass 开关版本)")
+    print("[ItemESP] build-v6 全 Gui 绘制")
     local items = {}
 
     local BLOCK_WORDS = {
@@ -3830,15 +3830,18 @@ local okIP, errIP = pcall(function()
         return c
     end
 
-    local function vec3Of(o)
-        if o:IsA("BasePart") then return o.Position end
+-- 真包围盒：Model 用 GetBoundingBox，不用 Pivot
+    local function bbOf(o)
+        if o:IsA("BasePart") then return o.CFrame, o.Size end
+        if o:IsA("Attachment") then return CFrame.new(o.WorldPosition), Vector3.new(1, 1, 1) end
         if o:IsA("Model") then
-            local okp, cf = pcall(function() return o:GetPivot() end)
-            if okp and cf then return cf.Position end
-            local okb, c = pcall(function() return o:GetBoundingBox() end)
-            if okb and c then return c.Position end
+            local okb, cf, size = pcall(function() local c, s = o:GetBoundingBox(); return c, s end)
+            if okb and cf and size and size.Magnitude > 1e-4 then return cf, size end
+            local okp, cfp = pcall(function() return o:GetPivot() end)
+            if okp and cfp then return cfp, Vector3.new(1, 1, 1) end
         end
-        if o:IsA("Attachment") then return o.WorldPosition end
+        local part = o:IsA("BasePart") and o or o:FindFirstChildWhichIsA("BasePart", true)
+        if part then return part.CFrame, part.Size end
         return nil
     end
 
@@ -3854,26 +3857,23 @@ local okIP, errIP = pcall(function()
         return false
     end
 
-    local function scan()
-        local lf = workspace:FindFirstChild("Local")
-        local f = lf and lf:FindFirstChild("Gizmos")
-        local list = {}
-        if not f then items = list return end
-        for _, o in ipairs(f:GetChildren()) do
-            if not blocked(o.Name) and not (o:IsA("Model") and o:FindFirstChildOfClass("Humanoid")) then
-                if (not cfg.OnlyPass) or passFilter(o.Name) then
-                    local p = vec3Of(o)
-                    if p then list[#list + 1] = { pos = p, name = o.Name } end
-                end
-            end
-        end
-        items = list
+    local function codeOf(model)
+        local note = model:FindFirstChild("CodeNote")
+        if not note then return nil end
+        local sg = note:FindFirstChild("SurfaceGui")
+        local lbl = sg and sg:FindFirstChild("TextLabel")
+        if not lbl or type(lbl.Text) ~= "string" then return nil end
+        local code = lbl.Text:match("CODE:%s*([%w%-_]+)")
+        return code
     end
 
+    -- 全部用 Gui 画：方框、射线、文字都在 ScreenGui 里，
+    -- 和文字同一个坐标系，不会再出现「字在物品上、框在空地上」。
     local POOL = 400
     local SG_NAME = "TankeItemESP2"
     local oldGui = LP:FindFirstChild("PlayerGui") and LP.PlayerGui:FindFirstChild(SG_NAME)
     if oldGui then oldGui:Destroy() end
+
     local gui = Instance.new("ScreenGui")
     gui.Name = SG_NAME
     gui.IgnoreGuiInset = true
@@ -3883,11 +3883,31 @@ local okIP, errIP = pcall(function()
     local okh, hui = pcall(function() return gethui() end)
     gui.Parent = (okh and hui) or LP:WaitForChild("PlayerGui")
 
-    local labels = {}
-    for i = 1, POOL do
+    local slots = {}
+    local function slot(i)
+        local s = slots[i]
+        if s then return s end
+        local box = Instance.new("Frame")
+        box.BackgroundTransparency = 1
+        box.BorderSizePixel = 0
+        box.Visible = false
+        box.ZIndex = 2
+        box.Parent = gui
+        local st = Instance.new("UIStroke")
+        st.Thickness = 1
+        st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+        st.Parent = box
+        local ray = Instance.new("Frame")
+        ray.AnchorPoint = Vector2.new(0.5, 0.5)
+        ray.BorderSizePixel = 0
+        ray.BackgroundColor3 = Color3.new(1, 1, 1)
+        ray.BackgroundTransparency = 0.55
+        ray.Visible = false
+        ray.ZIndex = 1
+        ray.Parent = gui
         local lb = Instance.new("TextLabel")
         lb.BackgroundTransparency = 1
-        lb.Size = UDim2.fromOffset(240, 18)
+        lb.Size = UDim2.fromOffset(260, 18)
         lb.AnchorPoint = Vector2.new(0.5, 0.5)
         lb.Font = Enum.Font.SourceSansBold
         lb.TextSize = 14
@@ -3896,75 +3916,117 @@ local okIP, errIP = pcall(function()
         lb.TextStrokeTransparency = 0.3
         lb.TextWrapped = false
         lb.Visible = false
-        lb.ZIndex = 2
+        lb.ZIndex = 3
         lb.Parent = gui
-        labels[i] = lb
+        s = { box = box, st = st, ray = ray, lb = lb }
+        slots[i] = s
+        return s
     end
 
-    local boxes, lines = {}, {}
-    if type(Drawing) == "table" then
+    local function hideAll()
         for i = 1, POOL do
-            local b = Drawing.new("Square"); b.Thickness = 1; b.Filled = false; b.Visible = false; boxes[i] = b
-            local l = Drawing.new("Line"); l.Thickness = 1; l.Transparency = 0.4; l.Visible = false; lines[i] = l
+            local s = slots[i]
+            if s then
+                s.box.Visible = false
+                s.ray.Visible = false
+                s.lb.Visible = false
+            end
         end
     end
 
-    local function clearAll()
-        for i = 1, POOL do
-            labels[i].Visible = false
-            if boxes[i] then boxes[i].Visible = false; lines[i].Visible = false end
+    local function scan()
+        local lf = workspace:FindFirstChild("Local")
+        local f = lf and lf:FindFirstChild("Gizmos")
+        local list = {}
+        if f then
+            for _, o in ipairs(f:GetChildren()) do
+                if not blocked(o.Name) and not (o:IsA("Model") and o:FindFirstChildOfClass("Humanoid")) then
+                    if (not cfg.OnlyPass) or passFilter(o.Name) then
+                        local cf, size = bbOf(o)
+                        if cf then
+                            local rad = math.max(size.X, size.Y, size.Z) * 0.5
+                            if rad < 0.05 then rad = 0.05 end
+                            list[#list + 1] = {
+                                center = cf.Position,
+                                radius = rad,
+                                top = cf.Position + Vector3.new(0, size.Y * 0.5, 0),
+                                name = o.Name,
+                                code = codeOf(o),
+                            }
+                        end
+                    end
+                end
+            end
         end
+        items = list
     end
 
     local function render()
-        if not cfg.On then clearAll() return end
+        if not cfg.On then hideAll() return end
         local cam = workspace.CurrentCamera
+        if not cam then hideAll() return end
         local camPos = cam.CFrame.Position
         local vp = cam.ViewportSize
-        local from
+        local fx, fy
         if cfg.From == "屏幕中间" then
-            from = Vector2.new(vp.X/2, vp.Y/2)
+            fx, fy = vp.X / 2, vp.Y / 2
         else
-            from = Vector2.new(vp.X/2, vp.Y)
+            fx, fy = vp.X / 2, vp.Y
         end
+
         local list = {}
         for _, it in ipairs(items) do
-            if (not cfg.OnlyPass) or passFilter(it.name) then
-            local okd, dist = pcall(function() return (camPos - it.pos).Magnitude end)
-            if okd and dist <= cfg.MaxDist then
-                local sp = cam:WorldToViewportPoint(it.pos)
-                if sp.Z > 0 then list[#list + 1] = { it = it, dist = dist, sx = sp.X, sy = sp.Y } end
-            end
+            local d = (camPos - it.center).Magnitude
+            if d <= cfg.MaxDist then
+                local sp = cam:WorldToViewportPoint(it.center)
+                if sp.Z > 0 then
+                    list[#list + 1] = { it = it, d = d, sx = sp.X, sy = sp.Y }
+                end
             end
         end
-        table.sort(list, function(a, b) return a.dist < b.dist end)
+        table.sort(list, function(a, b) return a.d < b.d end)
         local cap = math.min(#list, POOL)
+
         for i = 1, POOL do
-            local lb = labels[i]
-            if i <= cap then
-                local it = list[i].it
-                local col = typeColor(it.name)
-                local txt = translate(it.name)
-                if lb.Text ~= txt then lb.Text = txt end
-                lb.Position = UDim2.fromOffset(list[i].sx, list[i].sy)
-                lb.TextColor3 = col
-                lb.Visible = true
-                if boxes[i] then
-                    local sz = 12
-                    local b = boxes[i]
-                    b.Position = Vector2.new(list[i].sx - sz, list[i].sy - sz)
-                    b.Size = Vector2.new(sz * 2, sz * 2)
-                    b.Color = col
-                    b.Visible = true
-                    local ln = lines[i]
-                    ln.From = from
-                    ln.To = Vector2.new(list[i].sx, list[i].sy)
-                    ln.Color = col
-                    ln.Visible = true
+            local s = slots[i] or (i <= cap and slot(i))
+            if s then
+                if i <= cap then
+                    local e = list[i]
+                    -- 包围盒半径换算成屏幕像素：投中心 + 上偏移 / 右偏移
+                    local pu = cam:WorldToViewportPoint(e.it.center + cam.CFrame.UpVector * e.it.radius)
+                    local pr = cam:WorldToViewportPoint(e.it.center + cam.CFrame.RightVector * e.it.radius)
+                    local hh, hw = 6, 6
+                    if pu.Z > 0 then hh = math.max(math.abs(e.sy - pu.Y), 4) end
+                    if pr.Z > 0 then hw = math.max(math.abs(e.sx - pr.X), 4) end
+                    local col = typeColor(e.it.name)
+                    local txt = e.it.code and ("密码:" .. tostring(e.it.code)) or translate(e.it.name)
+
+                    s.box.Position = UDim2.fromOffset(e.sx - hw, e.sy - hh)
+                    s.box.Size = UDim2.fromOffset(hw * 2, hh * 2)
+                    s.st.Color = col
+                    s.box.Visible = true
+
+                    if s.lb.Text ~= txt then s.lb.Text = txt end
+                    s.lb.TextColor3 = col
+                    s.lb.Position = UDim2.fromOffset(e.sx, e.sy - hh - 10)
+                    s.lb.Visible = true
+
+                    local dx, dy = e.sx - fx, e.sy - fy
+                    local len = math.sqrt(dx * dx + dy * dy)
+                    if len > 2 then
+                        s.ray.Position = UDim2.fromOffset(fx + dx / 2, fy + dy / 2)
+                        s.ray.Size = UDim2.fromOffset(len, 1)
+                        s.ray.Rotation = math.deg(math.atan2(dy, dx))
+                        s.ray.BackgroundColor3 = col
+                        s.ray.Visible = true
+                    else
+                        s.ray.Visible = false
+                    end
+                else
+                    s.box.Visible = false
+                    s.ray.Visible = false
+                    s.lb.Visible = false
                 end
-            else
-                lb.Visible = false
-                if boxes[i] then boxes[i].Visible = false; lines[i].Visible = false end
             end
         end
     end
@@ -3978,14 +4040,14 @@ local okIP, errIP = pcall(function()
     end)
 
     local gItem = tankeTab:AddLeftGroupbox({ Name = "物品 ESP", Icon = "box" })
-    gItem:CreateToggle({ Name = "显示物品", CurrentValue = false, Flag = "GZ_ON", Callback = function(v) cfg.On = v; if v then scan() end end })
+    gItem:CreateToggle({ Name = "显示物品", CurrentValue = false, Flag = "GZ_ON", Callback = function(v) cfg.On = v; if v then scan() else hideAll() end end })
     gItem:CreateToggle({
         Name = "只绘制密码",
         CurrentValue = false,
         Flag = "GZ_ONLYPASS",
         Callback = function(v)
             cfg.OnlyPass = v
-            clearAll()
+            hideAll()
             if cfg.On then scan() end
             local n = 0
             for _ in ipairs(items) do n = n + 1 end
