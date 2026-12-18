@@ -1,5 +1,5 @@
 local SCRIPT_NAME = "港猫的通缉Wanted中国🇨🇳希望"
-local SCRIPT_VERSION = "v8.9.1"
+local SCRIPT_VERSION = "v9.0.1"
 
 local Library
 local Window
@@ -88,7 +88,7 @@ do
 end
 
 
-Library:Notify({Title="更新",Content="12/15总之更新了更新了什么自己看",Type="Success",Duration=35})
+Library:Notify({Title="更新",Content="12/18不用捡密码远程获取密码",Type="Success",Duration=35})
 -- ==========================================
 -- 玩家 Tab
 -- ==========================================
@@ -4069,6 +4069,242 @@ local okIP, errIP = pcall(function()
         Callback = function(opt) cfg.From = type(opt) == "table" and opt[1] or opt end,
     })
 
+    -- ===== 密码门: 内透上色(无文字) + 门名密码文字(屏幕悬浮) =====
+    pcall(function()
+        local DCFG = { Color = false, Text = false, Fill = 0.5, MaxDist = 1000, Refresh = 1.5 }
+        local ddoors = {}
+        local dHighlight = {}
+
+        -- 门名中文
+        local DOOR_CN = {
+            ["Seed Vault"] = "种子金库", ["Cola Lab"] = "可乐实验室", ["Sector A"] = "A区",
+            ["Sector B"] = "B区", ["Sector C"] = "C区", ["Book Lab"] = "图书实验室",
+            ["Cake Lab"] = "蛋糕实验室", ["Rose Lab"] = "玫瑰实验室", ["Armory"] = "军械库",
+            ["Cryo Archive"] = "冷冻档案库", ["Containment"] = "收容室", ["Reservation"] = "保护区",
+            ["Teleport Crystal Lab"] = "传送水晶实验室", ["Disintegrator Lab"] = "分解实验室",
+            ["Skywatch"] = "瞭望台", ["Power Lab"] = "电力实验室", ["Generator"] = "发电机房",
+            ["Super Virus Lab"] = "超级病毒实验室", ["Virus Lab"] = "病毒实验室",
+            ["Still One Lab"] = "静一实验室", ["Faceless Man Lab"] = "无面人实验室",
+            ["Faceless Dimension"] = "无面维度", ["Reserve Vault"] = "储备金库",
+        }
+        local WORD_CN = {
+            ["Reservation"] = "保护区", ["Containment"] = "收容室", ["Disintegrator"] = "分解",
+            ["Teleport"] = "传送", ["Generator"] = "发电机", ["Faceless"] = "无面",
+            ["Archive"] = "档案库", ["Armory"] = "军械库", ["Reserve"] = "储备",
+            ["Crystal"] = "水晶", ["Skywatch"] = "瞭望台", ["Security"] = "安保",
+            ["Laboratory"] = "实验室", ["Vault"] = "金库", ["Sector"] = "区",
+            ["Virus"] = "病毒", ["Super"] = "超级", ["Still"] = "静", ["One"] = "一",
+            ["Man"] = "人", ["Lab"] = "实验室", ["Cryo"] = "冷冻", ["Power"] = "电力",
+            ["Seed"] = "种子", ["Cola"] = "可乐", ["Book"] = "图书", ["Cake"] = "蛋糕",
+            ["Rose"] = "玫瑰", ["Control"] = "控制室", ["Storage"] = "仓库",
+            ["Research"] = "研究", ["Weapon"] = "武器", ["Medical"] = "医疗",
+            ["Server"] = "服务器", ["Data"] = "数据", ["Reactor"] = "反应堆",
+            ["Nuclear"] = "核", ["Chemical"] = "化学", ["Bio"] = "生物", ["Laser"] = "激光",
+            ["Robot"] = "机器人", ["Hydro"] = "水力", ["Electric"] = "电力", ["Gas"] = "气体",
+            ["Water"] = "水", ["Waste"] = "废料", ["Observation"] = "观察",
+            ["Simulation"] = "模拟", ["Dimension"] = "维度", ["Portal"] = "传送门",
+            ["Gravity"] = "重力", ["Quantum"] = "量子", ["Cloning"] = "克隆",
+            ["Alien"] = "外星", ["Mutation"] = "变异", ["Toxic"] = "毒素",
+            ["Acid"] = "酸", ["Tower"] = "塔", ["Gate"] = "大门", ["Door"] = "门",
+            ["Room"] = "室", ["Hall"] = "厅", ["Depot"] = "仓库", ["Factory"] = "工厂",
+            ["Mystery"] = "神秘", ["Gold"] = "黄金", ["Silver"] = "白银", ["Diamond"] = "钻石",
+            ["Emerald"] = "翡翠", ["Ruby"] = "红玉", ["Plasma"] = "等离子", ["Plutonium"] = "钚",
+            ["Uranium"] = "铀", ["Antimatter"] = "反物质", ["Dark"] = "黑暗", ["Light"] = "光",
+            ["Energy"] = "能量", ["Time"] = "时间", ["Space"] = "太空", ["Machine"] = "机器",
+            ["Mind"] = "心灵", ["Dream"] = "梦", ["Star"] = "星", ["Moon"] = "月",
+            ["Sun"] = "日", ["Neon"] = "霓虹", ["Alpha"] = "阿尔法", ["Beta"] = "贝塔",
+            ["Gamma"] = "伽马", ["Delta"] = "德尔塔",
+        }
+        -- 按词长从长到短，避免 "Reserve" 抢在 "Reservation" 前面
+        local WORD_KEYS = {}
+        for en in pairs(WORD_CN) do WORD_KEYS[#WORD_KEYS + 1] = en end
+        table.sort(WORD_KEYS, function(a, b) return #a > #b end)
+        local function cnName(name)
+            local s = tostring(name)
+            if DOOR_CN[s] then return DOOR_CN[s] end
+            local out = s
+            for _, en in ipairs(WORD_KEYS) do out = out:gsub(en, WORD_CN[en]) end
+            out = out:gsub("%s+", "")
+            if out:match("[%a]") then
+                -- 还剩英文单词，至少标一下，避免看起来全是英文
+                return s
+            end
+            return out
+        end
+
+        local function parseCodes()
+            local out = {}
+            local raw = LP:GetAttribute("bunkerCodes")
+            if typeof(raw) == "string" then
+                for part in string.gmatch(raw, "[^,]+") do
+                    local name, val = string.match(part, "^%s*(.-)%s*:%s*(.-)%s*$")
+                    if name and name ~= "" and val and val ~= "" then out[name] = val end
+                end
+            end
+            local lf = workspace:FindFirstChild("Local")
+            local gz = lf and lf:FindFirstChild("Gizmos")
+            if gz then
+                for _, m in ipairs(gz:GetChildren()) do
+                    local note = m:FindFirstChild("CodeNote")
+                    local sg = note and note:FindFirstChild("SurfaceGui")
+                    local lbl = sg and sg:FindFirstChild("TextLabel")
+                    if lbl and type(lbl.Text) == "string" then
+                        local name, val = lbl.Text:match("^(.-)%s+CODE:%s*([%w%-_]+)")
+                        if name and name ~= "" and out[name] == nil then out[name] = val end
+                    end
+                end
+            end
+            return out
+        end
+
+        local function scanDoors()
+            local found = {}
+            for _, d in ipairs(workspace:GetDescendants()) do
+                if d:IsA("Model") or d:IsA("BasePart") then
+                    local name = d:GetAttribute("codeName")
+                    if type(name) == "string" then
+                        local part = d:IsA("BasePart") and d or (d.PrimaryPart or d:FindFirstChildWhichIsA("BasePart", true))
+                        if part then
+                            local pos
+                            if d:IsA("Model") then
+                                local ok2, p = pcall(function() return d:GetPivot().Position end)
+                                if ok2 then pos = p end
+                            else pos = d.Position end
+                            if pos then found[d] = { name = name, pos = pos, part = part } end
+                        end
+                    end
+                end
+            end
+            ddoors = found
+        end
+
+        local function applyHighlight(model, color)
+            local h = dHighlight[model]
+            if h and h.Parent then h.FillColor = color; return end
+            if h then h:Destroy() end
+            h = Instance.new("Highlight")
+            h.Name = "PDoorHL"
+            h.Adornee = model
+            h.FillColor = color
+            h.FillTransparency = DCFG.Fill
+            h.OutlineColor = Color3.fromRGB(255, 255, 255)
+            h.OutlineTransparency = 0.2
+            h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+            h.Parent = model
+            dHighlight[model] = h
+        end
+
+        local function clearHighlights()
+            for _, h in pairs(dHighlight) do if h then h:Destroy() end end
+            dHighlight = {}
+        end
+
+        -- 屏幕文字层（不贴在建筑上，纯屏幕悬浮）
+        local pg = LP:FindFirstChild("PlayerGui") or LP:WaitForChild("PlayerGui")
+        local tsg = pg:FindFirstChild("PDoorText")
+        if tsg then tsg:Destroy() end
+        tsg = Instance.new("ScreenGui")
+        tsg.Name = "PDoorText"
+        tsg.ResetOnSpawn = false
+        tsg.IgnoreGuiInset = true
+        tsg.DisplayOrder = 997
+        local okh, hui = pcall(function() return gethui() end)
+        tsg.Parent = (okh and hui) or pg
+        local pool = {}
+        local function slot(i)
+            local s = pool[i]
+            if s then return s end
+            local lbl = Instance.new("TextLabel")
+            lbl.AnchorPoint = Vector2.new(0.5, 1)
+            lbl.BackgroundTransparency = 1
+            lbl.Font = Enum.Font.GothamBold
+            lbl.TextSize = 14
+            lbl.TextColor3 = Color3.new(1, 1, 1)
+            lbl.TextStrokeColor3 = Color3.new(0, 0, 0)
+            lbl.TextStrokeTransparency = 0.2
+            lbl.TextWrapped = false
+            lbl.Visible = false
+            lbl.Parent = tsg
+            s = { lb = lbl }
+            pool[i] = s
+            return s
+        end
+        local function hideText()
+            for i = 1, #pool do pool[i].lb.Visible = false end
+        end
+
+        local function render()
+            if not (DCFG.Color or DCFG.Text) then
+                if next(dHighlight) then clearHighlights() end
+                hideText()
+                return
+            end
+            local codes = parseCodes()
+            local cam = workspace.CurrentCamera
+
+            if DCFG.Color then
+                for model, info in pairs(ddoors) do
+                    local code = codes[info.name]
+                    applyHighlight(model, code and Color3.fromRGB(70, 255, 120) or Color3.fromRGB(255, 120, 80))
+                end
+                for model, h in pairs(dHighlight) do
+                    if not ddoors[model] then h:Destroy(); dHighlight[model] = nil end
+                end
+            else
+                if next(dHighlight) then clearHighlights() end
+            end
+
+            if DCFG.Text and cam then
+                local camPos = cam.CFrame.Position
+                local arr = {}
+                for model, info in pairs(ddoors) do
+                    local d = (info.pos - camPos).Magnitude
+                    if d <= DCFG.MaxDist then
+                        local sp = cam:WorldToViewportPoint(info.pos)
+                        if sp.Z > 0 then arr[#arr + 1] = { info = info, sx = sp.X, sy = sp.Y, d = d } end
+                    end
+                end
+                table.sort(arr, function(a, b) return a.d < b.d end)
+                local cap = math.min(#arr, 60)
+                for i = 1, cap do
+                    local s = slot(i)
+                    local e = arr[i]
+                    local code = codes[e.info.name]
+                    s.lb.Text = code and (cnName(e.info.name) .. "  密码:" .. code) or (cnName(e.info.name) .. "  未获得")
+                    s.lb.TextColor3 = code and Color3.fromRGB(120, 255, 150) or Color3.fromRGB(210, 210, 220)
+                    s.lb.Position = UDim2.fromOffset(math.floor(e.sx), math.floor(e.sy - 10))
+                    s.lb.Visible = true
+                end
+                for i = cap + 1, #pool do pool[i].lb.Visible = false end
+            else
+                hideText()
+            end
+        end
+
+        task.spawn(function()
+            while true do
+                task.wait(DCFG.Refresh)
+                if DCFG.Color or DCFG.Text then pcall(scanDoors) end
+            end
+        end)
+        RunService.RenderStepped:Connect(function()
+            if DCFG.Color or DCFG.Text or next(dHighlight) then pcall(render) end
+        end)
+
+        gItem:CreateToggle({ Name = "建筑内透上色(无文字)", CurrentValue = false, Flag = "PDOOR_COLOR", Callback = function(v)
+            DCFG.Color = v
+            if v then pcall(scanDoors) else clearHighlights() end
+        end })
+        gItem:CreateToggle({ Name = "门名密码文字", CurrentValue = false, Flag = "PDOOR_TEXT", Callback = function(v)
+            DCFG.Text = v
+            if v then pcall(scanDoors) else hideText() end
+        end })
+        gItem:CreateSlider({ Name = "上色填充透明", Range = { 0, 100 }, Increment = 5, CurrentValue = 50, Flag = "PDOOR_FILL", Callback = function(v)
+            DCFG.Fill = v / 100
+            for _, h in pairs(dHighlight) do h.FillTransparency = DCFG.Fill end
+        end })
+        gItem:CreateSlider({ Name = "密码门距离", Range = { 50, 2000 }, Increment = 50, CurrentValue = 1000, Flag = "PDOOR_RANGE", Callback = function(v) DCFG.MaxDist = v end })
+    end)
     -- 地堡删除
     local DEL = { "BunkerButtonDoor", "BunkerVaultDoor", "BunkerDoor", "Light", "BunkerKeycardDoor" }
     local function delProps() return workspace:FindFirstChild("Props") end
