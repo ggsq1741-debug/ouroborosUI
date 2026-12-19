@@ -1,5 +1,5 @@
-local SCRIPT_NAME = "港猫的通缉Wanted中国🇨🇳希望"
-local SCRIPT_VERSION = "v9.0.1"
+local SCRIPT_NAME = "港猫的Wanted中国🇨🇳希望"
+local SCRIPT_VERSION = "v9.6.2"
 
 local Library
 local Window
@@ -88,7 +88,7 @@ do
 end
 
 
-Library:Notify({Title="更新",Content="12/18不用捡密码远程获取密码",Type="Success",Duration=35})
+Library:Notify({Title="更新",Content="12/20小精灵位置坐标显示",Type="Success",Duration=35})
 -- ==========================================
 -- 玩家 Tab
 -- ==========================================
@@ -1942,7 +1942,7 @@ do
             while A.Enabled do
                 pcall(function()
                     local h=gHRP(); if not h or not gHum() then return end
-                    if bagFull() then local dest=Vector3.new(A.SellPos.X,h.Position.Y,A.SellPos.Z); tw(h,(h.Position-dest).Magnitude/150,CFrame.new(dest)); if not A.Enabled then return end; h=gHRP(); if not h then return end; tw(h,3,CFrame.new(A.SellPos)); if not A.Enabled then return end; pcall(IS,"sellLoot","Ofy"); return end
+                    if bagFull() then local dest=Vector3.new(A.SellPos.X,h.Position.Y,A.SellPos.Z); tw(h,(h.Position-dest).Magnitude/140,CFrame.new(dest)); if not A.Enabled then return end; h=gHRP(); if not h then return end; tw(h,3,CFrame.new(A.SellPos)); if not A.Enabled then return end; pcall(IS,"sellLoot","Ofy"); return end
                     local sp=SPOTS[math.random(1,#SPOTS)]; tw(h,math.max((h.Position-sp.Position).Magnitude/100,0.3),sp); if not A.Enabled then return end
                     local gz=gGizmos(gHRP()); local list={}; for _,g in ipairs(gz) do if canInt(g) and match(g,A.Opts) then table.insert(list,g) end end; table.sort(list,function(a,b) return a.dist<b.dist end)
                     for _,g in ipairs(list) do if not A.Enabled then return end; if bagFull() then return end; h=gHRP(); if not h then return end; local cf=g.cframe and (g.cframe*CFrame.new(0,1,-1)) or CFrame.new(g.position); tw(h,math.max((h.Position-cf.Position).Magnitude/60,0.05),cf); interact(g); task.wait((g.gizmoType=="ATM" or g.gizmoType=="Register") and 2.5 or 0.6) end
@@ -3754,9 +3754,106 @@ end
 -- 物品 ESP (Local.Gizmos) + 地堡删除
 -- ==========================================
 local okIP, errIP = pcall(function()
-    local cfg = { On = false, MaxDist = 300, From = "底部中间", OnlyPass = false }
+    local cfg = { On = false, MaxDist = 300, From = "底部中间", OnlyPass = false,
+                  SnowPile = false, SnowTool = false, Coords = false }
+    local function anySpecial()
+        return cfg.SnowPile or cfg.SnowTool
+    end
+    -- 判断是不是 NPC/角色：自身或任意祖先是带 Humanoid 的 Model，或玩家角色
+    local function isCharacter(o)
+        if not o then return false end
+        local okc, plr = pcall(function() return Players:GetPlayerFromCharacter(o) end)
+        if okc and plr then return true end
+        local p = o
+        while p and p ~= workspace do
+            if p:IsA("Model") and p:FindFirstChildOfClass("Humanoid") then return true end
+            p = p.Parent
+        end
+        return false
+    end
     print("[ItemESP] build-v6 全 Gui 绘制")
     local items = {}
+    -- ===== 精灵显示：固定坐标立序号光柱（独立分组，1..N）=====
+    local COORD_POINTS = {
+        { -2839.22998046875, 80.29338073730469, 1691.3040771484375 },
+        { -2874.843505859375, 39.24869155883789, 1773.825927734375 },
+        { 48.189945220947266, 175.02210998535156, 4707.90869140625 },
+        { 1081.8984375, 179.39186096191406, -189.59413146972656 },
+        { 2010.7265625, 208.7364044189453, -704.9757080078125 },
+        { -387.645751953125, 43.358577728271484, -1188.9317626953125 },
+        { -477.35626220703125, 244.9517059326172, -1701.2457275390625 },
+        { -1513.2076416015625, 54.5959587097168, -4893.9091796875 },
+        { -5053.7138671875, 87.88204193115234, -805.4081420898438 },
+        { -6380.431640625, 405.19219970703125, -870.9547729492188 },
+        { -6692.53857421875, 67.14429473876953, 1403.5074462890625 },
+        { -6219.4111328125, 188.89727783203125, 2214.523193359375 },
+        { -8007.92626953125, 21.58839225769043, 1233.4779052734375 },
+        { -7040.2158203125, 103.94467163085938, 3140.45068359375 },
+        { -4551.50439453125, 603.5465087890625, 2274.961181640625 },
+        { -2315.288330078125, -655.2308349609375, 8045.67333984375 },
+    }
+    local coordBeacons = {}
+    local function clearCoordBeacons()
+        for id, b in pairs(coordBeacons) do
+            if b.part then pcall(function() b.part:Destroy() end) end
+            coordBeacons[id] = nil
+        end
+    end
+    local function updateCoordBeacons()
+        local cam = workspace.CurrentCamera
+        local camPos = cam and cam.CFrame.Position
+        for i, p in ipairs(COORD_POINTS) do
+            local pos = Vector3.new(p[1], p[2], p[3])
+            local b = coordBeacons[i]
+            if not b then
+                local part = Instance.new("Part")
+                part.Name = "XXOO_CoordBeacon"
+                part.Anchored = true
+                part.CanCollide = false
+                part.CanQuery = false
+                part.CanTouch = false
+                part.Material = Enum.Material.Neon
+                part.Transparency = 0.5
+                part.Color = Color3.fromRGB(120, 200, 255)
+                part.Size = Vector3.new(2, 100, 2)
+                part.Position = pos + Vector3.new(0, 50, 0)
+                part.Parent = workspace
+                local bg = Instance.new("BillboardGui")
+                bg.Name = "XXOO_CoordTag"
+                bg.Size = UDim2.fromOffset(280, 42)
+                bg.AlwaysOnTop = true
+                bg.StudsOffset = Vector3.new(0, 56, 0)
+                bg.Adornee = part
+                bg.Parent = part
+                local lb = Instance.new("TextLabel")
+                lb.BackgroundTransparency = 1
+                lb.Size = UDim2.fromScale(1, 1)
+                lb.Font = Enum.Font.GothamBold
+                lb.TextSize = 15
+                lb.TextColor3 = Color3.fromRGB(120, 200, 255)
+                lb.TextStrokeColor3 = Color3.new(0, 0, 0)
+                lb.TextStrokeTransparency = 0.2
+                lb.TextWrapped = true
+                lb.Text = tostring(i)
+                lb.Parent = bg
+                b = { part = part, bg = bg, label = lb }
+                coordBeacons[i] = b
+            end
+            if camPos and b.label then
+                local txt = tostring(i)   -- 只显示序号 1、2、3、4…，不显示坐标
+                if b.label.Text ~= txt then b.label.Text = txt end
+            end
+        end
+        for id, b in pairs(coordBeacons) do
+            if not COORD_POINTS[id] then pcall(function() b.part:Destroy() end); coordBeacons[id] = nil end
+        end
+    end
+    -- 清掉上次注入残留的信标
+    pcall(function()
+        for _, d in ipairs(workspace:GetChildren()) do
+            if d.Name == "XXOO_ElfBeacon" or d.Name == "XXOO_CoordBeacon" then d:Destroy() end
+        end
+    end)
 
     local BLOCK_WORDS = {
         "npc", "player", "character", "humanoid", "ped", "citizen", "guard", "cop", "police",
@@ -3938,9 +4035,11 @@ local okIP, errIP = pcall(function()
         local lf = workspace:FindFirstChild("Local")
         local f = lf and lf:FindFirstChild("Gizmos")
         local list = {}
-        if f then
+        -- 没有任何特殊选项时：全部绘制（原逻辑）
+        -- 只要开了任意特殊选项：就不再画全部，只画被选中的那几个
+        if (not anySpecial()) and f then
             for _, o in ipairs(f:GetChildren()) do
-                if not blocked(o.Name) and not (o:IsA("Model") and o:FindFirstChildOfClass("Humanoid")) then
+                if not blocked(o.Name) and not isCharacter(o) then
                     if (not cfg.OnlyPass) or passFilter(o.Name) then
                         local cf, size = bbOf(o)
                         if cf then
@@ -3958,11 +4057,40 @@ local okIP, errIP = pcall(function()
                 end
             end
         end
+
+        -- ===== 特殊物品：雪球堆 / 雪球 =====
+        local function addInst(o, label)
+            local cf, size = bbOf(o)
+            if cf then
+                local rad = math.max(size.X, size.Y, size.Z) * 0.5
+                if rad < 0.05 then rad = 0.05 end
+                list[#list + 1] = {
+                    center = cf.Position,
+                    radius = rad,
+                    top = cf.Position + Vector3.new(0, size.Y * 0.5, 0),
+                    name = label,
+                    code = nil,
+                }
+            end
+        end
+
+        if cfg.SnowPile then
+            local props = workspace:FindFirstChild("Props")
+            local sp = props and props:FindFirstChild("SnowballPile")
+            if sp then addInst(sp, "雪球堆") end
+        end
+
+        if cfg.SnowTool then
+            local lt = workspace:FindFirstChild("Local") and workspace.Local:FindFirstChild("Tools")
+            local sn = lt and lt:FindFirstChild("Snowball")
+            if sn then addInst(sn, "雪球") end
+        end
+
         items = list
     end
 
     local function render()
-        if not cfg.On then hideAll() return end
+        if not (cfg.On or anySpecial()) then hideAll() return end
         local cam = workspace.CurrentCamera
         if not cam then hideAll() return end
         local camPos = cam.CFrame.Position
@@ -3977,10 +4105,21 @@ local okIP, errIP = pcall(function()
         local list = {}
         for _, it in ipairs(items) do
             local d = (camPos - it.center).Magnitude
-            if d <= cfg.MaxDist then
+            if d <= cfg.MaxDist or it.always then
                 local sp = cam:WorldToViewportPoint(it.center)
                 if sp.Z > 0 then
                     list[#list + 1] = { it = it, d = d, sx = sp.X, sy = sp.Y }
+                elseif it.always then
+                    -- 精灵在背后/屏外：夹到屏幕边缘，做个方向光标
+                    local rel = cam.CFrame:PointToObjectSpace(it.center)
+                    local dx, dy = rel.X, -rel.Y
+                    if dx == 0 and dy == 0 then dy = 1 end
+                    local mm = math.max(math.abs(dx), math.abs(dy))
+                    dx, dy = dx / mm, dy / mm
+                    local mg = 46
+                    local sx = math.clamp(vp.X / 2 + dx * (vp.X / 2 - mg), mg, vp.X - mg)
+                    local sy = math.clamp(vp.Y / 2 + dy * (vp.Y / 2 - mg), mg, vp.Y - mg)
+                    list[#list + 1] = { it = it, d = d, sx = sx, sy = sy, edge = true }
                 end
             end
         end
@@ -4000,6 +4139,7 @@ local okIP, errIP = pcall(function()
                     if pr.Z > 0 then hw = math.max(math.abs(e.sx - pr.X), 4) end
                     local col = typeColor(e.it.name)
                     local txt = e.it.code and ("密码:" .. tostring(e.it.code)) or translate(e.it.name)
+                    if e.it.always then txt = txt .. "  " .. math.floor(e.d) .. "m" .. (e.edge and " ↗" or "") end
 
                     s.box.Position = UDim2.fromOffset(e.sx - hw, e.sy - hh)
                     s.box.Size = UDim2.fromOffset(hw * 2, hh * 2)
@@ -4035,7 +4175,18 @@ local okIP, errIP = pcall(function()
     task.spawn(function()
         while true do
             task.wait(1)
-            if cfg.On then pcall(scan) end
+            if cfg.On or anySpecial() then pcall(scan) end
+        end
+    end)
+    -- 坐标点信标独立更新（不受物品 ESP 开关影响）
+    task.spawn(function()
+        while true do
+            task.wait(0.5)
+            if cfg.Coords then
+                pcall(updateCoordBeacons)
+            elseif next(coordBeacons) then
+                pcall(clearCoordBeacons)
+            end
         end
     end)
 
@@ -4059,7 +4210,7 @@ local okIP, errIP = pcall(function()
             print("[ItemESP] keep: " .. table.concat(names, ", "))
         end,
     })
-    gItem:CreateSlider({ Name = "显示距离", Range = { 10, 2000 }, Increment = 10, CurrentValue = 300, Flag = "GZ_RANGE", Callback = function(v) cfg.MaxDist = v end })
+    gItem:CreateSlider({ Name = "显示距离", Range = { 10, 3000 }, Increment = 50, CurrentValue = 800, Flag = "GZ_RANGE", Callback = function(v) cfg.MaxDist = v end })
     gItem:CreateDropdown({
         Name = "射线起点",
         Options = { "底部中间", "屏幕中间" },
@@ -4069,11 +4220,57 @@ local okIP, errIP = pcall(function()
         Callback = function(opt) cfg.From = type(opt) == "table" and opt[1] or opt end,
     })
 
+    -- ===== 特殊物品 ESP =====
+    gItem:CreateToggle({ Name = "雪球堆", CurrentValue = false, Flag = "GZ_SNOWPILE",
+        Callback = function(v) cfg.SnowPile = v; hideAll(); if cfg.On or anySpecial() then scan() end end })
+    gItem:CreateToggle({ Name = "雪球", CurrentValue = false, Flag = "GZ_SNOWTOOL",
+        Callback = function(v) cfg.SnowTool = v; hideAll(); if cfg.On or anySpecial() then scan() end end })
+
+    -- ===== 精灵显示（独立分组，显示序号光柱，不含坐标）=====
+    local gElf = tankeTab:AddRightGroupbox({ Name = "精灵显示", Icon = "map-pin" })
+    gElf:CreateToggle({ Name = "显示精灵", CurrentValue = false, Flag = "GZ_COORD",
+        Callback = function(v) cfg.Coords = v; if not v then pcall(clearCoordBeacons) else pcall(updateCoordBeacons) end end })
+
     -- ===== 密码门: 内透上色(无文字) + 门名密码文字(屏幕悬浮) =====
     pcall(function()
         local DCFG = { Color = false, Text = false, Fill = 0.5, MaxDist = 1000, Refresh = 1.5 }
-        local ddoors = {}
-        local dHighlight = {}
+        -- doorStore[id] = { name, pos, part, model, hl, seen }
+        -- 用「稳定 id(名字+坐标分桶)」而不是直接拿实例当键：门被游戏重建实例时
+        -- 也能认得出是同一扇门，Highlight 挂到新实例上，不再闪断。
+        local doorStore = {}
+        local GRACE = 6            -- 一扇门消失超过 6 秒才真正移除，避免扫描漏一帧就闪没
+
+        -- 密码永久锁定：一旦扫到某扇门的密码就记下来，走远了也照样显示
+        -- （挂 getgenv，重注入也还在，同一次游戏里不会丢）
+        local codeLock = getgenv().XXOO_CODE_LOCK
+        if type(codeLock) ~= "table" then codeLock = {} end
+        getgenv().XXOO_CODE_LOCK = codeLock
+
+        -- 清掉上一次注入残留的门高亮，避免重复叠加
+        pcall(function()
+            for _, d in ipairs(workspace:GetDescendants()) do
+                if d:IsA("Highlight") and d.Name == "PDoorHL" then d:Destroy() end
+            end
+        end)
+
+        local function doorId(name, pos)
+            return tostring(name) .. "@"
+                .. math.floor(pos.X / 8) .. "," .. math.floor(pos.Y / 8) .. "," .. math.floor(pos.Z / 8)
+        end
+
+        local function topModelOf(d)
+            if d:IsA("Model") then return d end
+            local m = d:FindFirstAncestorOfClass("Model")
+            if m then
+                -- 只认「门」这种小模型；父模型太大说明是整栋建筑，别整栋高亮
+                local ok, sz = pcall(function() return m:GetExtentsSize() end)
+                if ok and sz and (sz.X > 60 or sz.Y > 60 or sz.Z > 60) then
+                    return d
+                end
+                return m
+            end
+            return d
+        end
 
         -- 门名中文
         local DOOR_CN = {
@@ -4158,45 +4355,76 @@ local okIP, errIP = pcall(function()
         end
 
         local function scanDoors()
-            local found = {}
-            for _, d in ipairs(workspace:GetDescendants()) do
+            local now = os.clock()
+            local descendants = workspace:GetDescendants()
+            for _, d in ipairs(descendants) do
                 if d:IsA("Model") or d:IsA("BasePart") then
                     local name = d:GetAttribute("codeName")
                     if type(name) == "string" then
-                        local part = d:IsA("BasePart") and d or (d.PrimaryPart or d:FindFirstChildWhichIsA("BasePart", true))
-                        if part then
-                            local pos
-                            if d:IsA("Model") then
-                                local ok2, p = pcall(function() return d:GetPivot().Position end)
-                                if ok2 then pos = p end
-                            else pos = d.Position end
-                            if pos then found[d] = { name = name, pos = pos, part = part } end
+                        local target = topModelOf(d)
+                        local part = d:IsA("BasePart") and d
+                            or (target.PrimaryPart or target:FindFirstChildWhichIsA("BasePart", true))
+                        local pos
+                        if target:IsA("Model") then
+                            local ok2, p = pcall(function() return target:GetPivot().Position end)
+                            if ok2 then pos = p end
+                        elseif target.Position then
+                            pos = target.Position
+                        end
+                        pos = pos or (part and part.Position)
+                        if pos then
+                            local id = doorId(name, pos)
+                            local rec = doorStore[id]
+                            if not rec then rec = {}; doorStore[id] = rec end
+                            rec.name = name
+                            rec.pos = pos
+                            rec.part = part
+                            rec.model = target
+                            rec.seen = now
                         end
                     end
                 end
             end
-            ddoors = found
+            -- 只清理超过 GRACE 秒都没再扫到的门（扫描偶尔漏一两帧不会闪没）
+            for id, rec in pairs(doorStore) do
+                if now - (rec.seen or 0) > GRACE then
+                    if rec.hl then pcall(function() rec.hl:Destroy() end) end
+                    doorStore[id] = nil
+                end
+            end
         end
 
-        local function applyHighlight(model, color)
-            local h = dHighlight[model]
-            if h and h.Parent then h.FillColor = color; return end
-            if h then h:Destroy() end
+        local function ensureHL(rec, color)
+            local h = rec.hl
+            -- 门实例被游戏重建后旧 Highlight 会随模型一起没了，这里自动改挂到新实例
+            if h and h.Parent and h.Adornee == rec.model then
+                h.FillColor = color
+                return
+            end
+            if h then pcall(function() h:Destroy() end) end
             h = Instance.new("Highlight")
             h.Name = "PDoorHL"
-            h.Adornee = model
+            h.Adornee = rec.model
             h.FillColor = color
             h.FillTransparency = DCFG.Fill
             h.OutlineColor = Color3.fromRGB(255, 255, 255)
             h.OutlineTransparency = 0.2
             h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-            h.Parent = model
-            dHighlight[model] = h
+            h.Parent = rec.model
+            rec.hl = h
         end
 
         local function clearHighlights()
-            for _, h in pairs(dHighlight) do if h then h:Destroy() end end
-            dHighlight = {}
+            for _, rec in pairs(doorStore) do
+                if rec.hl then pcall(function() rec.hl:Destroy() end); rec.hl = nil end
+            end
+        end
+
+        local function anyHL()
+            for _, rec in pairs(doorStore) do
+                if rec.hl then return true end
+            end
+            return false
         end
 
         -- 屏幕文字层（不贴在建筑上，纯屏幕悬浮）
@@ -4235,33 +4463,42 @@ local okIP, errIP = pcall(function()
 
         local function render()
             if not (DCFG.Color or DCFG.Text) then
-                if next(dHighlight) then clearHighlights() end
+                if anyHL() then clearHighlights() end
                 hideText()
                 return
             end
             local codes = parseCodes()
+            -- 把本次读到的密码并入永久锁，之后一直用锁里的值
+            for k, v in pairs(codes) do
+                if type(v) == "string" and v ~= "" then codeLock[k] = v end
+            end
             local cam = workspace.CurrentCamera
+            local now = os.clock()
 
             if DCFG.Color then
-                for model, info in pairs(ddoors) do
-                    local code = codes[info.name]
-                    applyHighlight(model, code and Color3.fromRGB(70, 255, 120) or Color3.fromRGB(255, 120, 80))
-                end
-                for model, h in pairs(dHighlight) do
-                    if not ddoors[model] then h:Destroy(); dHighlight[model] = nil end
+                for _, rec in pairs(doorStore) do
+                    local alive = rec.model and rec.model.Parent
+                        and (now - (rec.seen or 0) <= GRACE)
+                    if alive then
+                        local code = codeLock[rec.name]
+                        ensureHL(rec, code and Color3.fromRGB(70, 255, 120) or Color3.fromRGB(255, 120, 80))
+                    end
+                    -- 不在这里立刻销毁：模型流送/重建时先留着，靠 GRACE 到期再清
                 end
             else
-                if next(dHighlight) then clearHighlights() end
+                if anyHL() then clearHighlights() end
             end
 
             if DCFG.Text and cam then
                 local camPos = cam.CFrame.Position
                 local arr = {}
-                for model, info in pairs(ddoors) do
-                    local d = (info.pos - camPos).Magnitude
-                    if d <= DCFG.MaxDist then
-                        local sp = cam:WorldToViewportPoint(info.pos)
-                        if sp.Z > 0 then arr[#arr + 1] = { info = info, sx = sp.X, sy = sp.Y, d = d } end
+                for _, rec in pairs(doorStore) do
+                    if rec.pos and (now - (rec.seen or 0) <= GRACE) then
+                        local d = (rec.pos - camPos).Magnitude
+                        if d <= DCFG.MaxDist then
+                            local sp = cam:WorldToViewportPoint(rec.pos)
+                            if sp.Z > 0 then arr[#arr + 1] = { rec = rec, sx = sp.X, sy = sp.Y, d = d } end
+                        end
                     end
                 end
                 table.sort(arr, function(a, b) return a.d < b.d end)
@@ -4269,8 +4506,8 @@ local okIP, errIP = pcall(function()
                 for i = 1, cap do
                     local s = slot(i)
                     local e = arr[i]
-                    local code = codes[e.info.name]
-                    s.lb.Text = code and (cnName(e.info.name) .. "  密码:" .. code) or (cnName(e.info.name) .. "  未获得")
+                    local code = codeLock[e.rec.name]
+                    s.lb.Text = code and (cnName(e.rec.name) .. "  密码:" .. code) or (cnName(e.rec.name) .. "  未获得")
                     s.lb.TextColor3 = code and Color3.fromRGB(120, 255, 150) or Color3.fromRGB(210, 210, 220)
                     s.lb.Position = UDim2.fromOffset(math.floor(e.sx), math.floor(e.sy - 10))
                     s.lb.Visible = true
@@ -4288,7 +4525,7 @@ local okIP, errIP = pcall(function()
             end
         end)
         RunService.RenderStepped:Connect(function()
-            if DCFG.Color or DCFG.Text or next(dHighlight) then pcall(render) end
+            if DCFG.Color or DCFG.Text or anyHL() then pcall(render) end
         end)
 
         gItem:CreateToggle({ Name = "建筑内透上色(无文字)", CurrentValue = false, Flag = "PDOOR_COLOR", Callback = function(v)
@@ -4301,7 +4538,9 @@ local okIP, errIP = pcall(function()
         end })
         gItem:CreateSlider({ Name = "上色填充透明", Range = { 0, 100 }, Increment = 5, CurrentValue = 50, Flag = "PDOOR_FILL", Callback = function(v)
             DCFG.Fill = v / 100
-            for _, h in pairs(dHighlight) do h.FillTransparency = DCFG.Fill end
+            for _, rec in pairs(doorStore) do
+                if rec.hl then pcall(function() rec.hl.FillTransparency = DCFG.Fill end) end
+            end
         end })
         gItem:CreateSlider({ Name = "密码门距离", Range = { 50, 2000 }, Increment = 50, CurrentValue = 1000, Flag = "PDOOR_RANGE", Callback = function(v) DCFG.MaxDist = v end })
     end)
