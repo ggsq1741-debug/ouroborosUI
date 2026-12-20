@@ -1,10 +1,9 @@
 local SCRIPT_NAME = "港猫的Wanted中国🇨🇳希望"
-local SCRIPT_VERSION = "v9.6.2"
+local SCRIPT_VERSION = "v9.8.1"
 
 local Library
 local Window
 
--- Load the UI library. If you want to put code on your github just open this url and copy paste it.
 local ok, result = pcall(function()
     local url = "https://raw.githubusercontent.com/sixfourshi/Games/refs/heads/main/fip?cb=" .. tostring(os.time())
     local chunk, compileErr = loadstring(game:HttpGet(url))
@@ -39,7 +38,7 @@ Window = Library:CreateWindow({
 })
 
 local MainTab   = Window:CreateTab({ Name = "玩家",       Icon = "users" })
-local tankeTab   = Window:CreateTab({ Name = "新版坦克+研究所",       Icon = "car" })
+local tankeTab   = Window:CreateTab({ Name = "新版坦克+地堡",       Icon = "car" })
 local flupTab = Window:CreateTab({ Name = "防录屏设置选项",     Icon = "rbxassetid://7733655834" })
 local qiangTab = Window:CreateTab({ Name = "枪械属性修改",     Icon = "rbxassetid://140713420056179" })
 local hunhuanTab  = Window:CreateTab({ Name = "太极魂环",       Icon = "badge" })
@@ -87,11 +86,8 @@ do
     setreadonly(m, true)
 end
 
+Library:Notify({Title="更新",Content="12/20更新了什么我也不知道",Type="Success",Duration=35})
 
-Library:Notify({Title="更新",Content="12/20小精灵位置坐标显示",Type="Success",Duration=35})
--- ==========================================
--- 玩家 Tab
--- ==========================================
 local PG_Main_L1 = MainTab:AddLeftGroupbox({Name="联系信息",Icon="info"})
 PG_Main_L1:CreateButton({Name="查看联系方式",Callback=function() Library:Notify({Title="联系方式",Content="QQ：1109337389\ndc：https://discord.gg/rEAd5RdNe",Type="Info",Duration=15}) end})
 
@@ -110,7 +106,6 @@ end
 LP.CharacterAdded:Connect(updChar); task.spawn(updChar)
 PG_Main_L2:CreateSlider({Name="超级快跑",Range={1,200},Increment=1,CurrentValue=1,Flag="SuperRun",Callback=function(v) curSpeed=v; updChar() end})
 
--- 无限跳 + 高跳合并一个 JumpRequest
 local isInfJump,isHighJump=false,false
 local highJumpVel=300
 UIS.JumpRequest:Connect(function()
@@ -208,7 +203,7 @@ local function StartSpin()
     local c = LP.Character
     if not c then return end
     local h = c:FindFirstChildOfClass("Humanoid")
-    -- 关掉自动旋转，不让游戏重置朝向
+
     if h then pcall(function() h.AutoRotate = false end) end
 
     SpinConn = RunService.RenderStepped:Connect(function(dt)
@@ -218,7 +213,6 @@ local function StartSpin()
         local hrp = cc:FindFirstChild("HumanoidRootPart")
         if not hrp then return end
 
-        -- 自己累加角度，这样就不会被游戏的重置搞慢
         spinPhase = (spinPhase + SpinSpeed * dt) % 360
         hrp.CFrame = CFrame.new(hrp.Position) * CFrame.Angles(0, math.rad(spinPhase), 0)
     end)
@@ -240,7 +234,6 @@ LP.CharacterAdded:Connect(function() if SpinOn then task.wait(0.5); StartSpin() 
 PG_Main_R2:CreateToggle({Name="人物自转",CurrentValue=false,Flag="Spin",Callback=function(v) SpinOn=v; if v then StartSpin() else StopSpin() end end})
 PG_Main_R2:CreateSlider({Name="旋转速度",Range={30, 3000},Increment=30,CurrentValue=300,Flag="SpinSpeed",Callback=function(v) SpinSpeed=v end})
 
--- 头部缩放：CharacterAdded 绑定，设一次，不每帧写
 local HS={Enabled=false,Size=1,Orig={}}
 local function applyHead(p)
     if p==LP then return end
@@ -304,12 +297,9 @@ PG_Main_R2:CreateButton({Name="空中定住",Callback=function()
         end
     end)
 end})
--- ==========================================
--- 实时信息（玩家 Tab 右侧）
--- ==========================================
+
 local PG_Main_R3 = MainTab:AddLeftGroupbox({Name="实时信息",Icon="activity"})
 
--- FPS 计算
 local fpsValue, fpsAcc, fpsFrames = 60, 0, 0
 RunService.RenderStepped:Connect(function(dt)
     fpsAcc = fpsAcc + dt
@@ -320,7 +310,6 @@ RunService.RenderStepped:Connect(function(dt)
     end
 end)
 
--- 延迟
 local function getPing()
     local ok, ping = pcall(function()
         return math.floor(game:GetService("Stats").Network.ServerStatsItem["Data Ping"]:GetValue())
@@ -329,7 +318,6 @@ local function getPing()
     return "-"
 end
 
--- 最近敌人
 local function getNearestEnemy()
     local c = LP.Character
     local root = c and c:FindFirstChild("HumanoidRootPart")
@@ -349,7 +337,6 @@ local function getNearestEnemy()
     return "-"
 end
 
--- 状态列表
 local okStatus = pcall(function()
     PG_Main_R3:CreateStatusList({
         Name = "运行状态",
@@ -392,9 +379,7 @@ if not okStatus then
         Callback = function() end,
     })
 end
--- ==========================================
--- 防录屏设置选项 Tab
--- ==========================================
+
 local PG_Flup_L = flupTab:AddLeftGroupbox({Name="防录屏与范围",Icon="shield"})
 local PG_Flup_R = flupTab:AddRightGroupbox({Name="参数与说明",Icon="move"})
 
@@ -451,13 +436,11 @@ PG_Flup_L:CreateButton({
             local n = clean()
             N("清理成功", "首次清理了 " .. n .. " 个隐藏 UI", 3)
 
-            -- 防新加入
             H.ChildAdded:Connect(function()
                 task.wait(0.1)
                 clean()
             end)
 
-            -- 定时清理
             task.spawn(function()
                 while getgenv()._DK do
                     task.wait(1)
@@ -468,24 +451,17 @@ PG_Flup_L:CreateButton({
     end,
 })
 
--- ==========================================
--- 统一范围模块（双样式 + 原始属性备份 + 范围Tab白名单）
--- ==========================================
--- ==========================================
--- 统一范围模块（双样式 + 颜色预设 + 原始属性备份 + 范围Tab白名单）
--- ==========================================
 local RangeA = {
     Enabled = false, Size = 8, Transparency = 1,
     Color = Color3.fromRGB(190,190,190), Material = Enum.Material.ForceField,
     Camp = "全部", DebugAlpha = nil,
-} -- 防录屏:全体生效
+}
 local RangeB = {
     Enabled = false, Size = 8, Transparency = 0.85,
     Color = Color3.fromRGB(190,190,190), Material = Enum.Material.Neon,
     Camp = "全部", DebugAlpha = nil,
-} -- 范围Tab:仅白名单生效
+}
 
--- ===== 阵营判定 =====
 local CAMP_OPTIONS = { "全部", "仅警察", "仅辛迪加", "仅平民" }
 local CAMP_KEY = {
     ["全部"]     = nil,
@@ -516,7 +492,6 @@ local function campMatch(p, camp)
     return getCamp(p) == want
 end
 
--- ===== 透明度：DebugAlpha 优先 =====
 local function effectiveTransparency(cfg)
     if type(cfg.DebugAlpha) == "number" then
         return math.clamp(cfg.DebugAlpha, 0, 1)
@@ -524,7 +499,6 @@ local function effectiveTransparency(cfg)
     return cfg.Transparency
 end
 
--- 颜色预设
 local RANGE_COLORS = {
     ["透明"] = { Color = Color3.fromRGB(190,190,190), Transparency = 1,    Material = Enum.Material.ForceField },
     ["红色"] = { Color = Color3.fromRGB(255, 60, 60), Transparency = 0.5, Material = Enum.Material.Neon },
@@ -563,8 +537,7 @@ local function saveOrig(hrp)
     }
 end
 
--- 写入状态缓存：避免每 2 秒重复写属性（减少同步流量 + 降低被盯风险）
-local AppliedState = {}   -- [hrp] = {s=,t=,c=,m=}
+local AppliedState = {}
 local watchedRoot = setmetatable({}, { __mode = "k" })
 
 local function applyRangePart(hrp, s, cfg)
@@ -576,7 +549,7 @@ local function applyRangePart(hrp, s, cfg)
     local target = Vector3.new(s, s, s)
     local st = AppliedState[hrp]
     local cached = st and st.s == s and st.t == t and st.c == c and st.m == m
-    -- 走远/复活/服务器重置会把真实属性改回去，缓存命中也要核对一次
+
     local actual = (hrp.Size == target)
         and (hrp.Transparency == t)
         and (hrp.Material == m)
@@ -627,7 +600,7 @@ local function applyRangeAll(cfg)
             if pass then
                 applyRangeToPlayer(p, cfg)
             else
-                -- 阵营不符 / 不在白名单：还原，避免切阵营后残留
+
                 resetRangeToPlayer(p)
             end
         end
@@ -640,14 +613,12 @@ local function resetRangeAll()
     end
 end
 
--- 对单个玩家应用当前生效的范围（含阵营判定 + 不符则还原）
 local function applyForPlayer(p)
     if not p or p == LP then return end
     local ch = p.Character
     local h = ch and ch:FindFirstChild("HumanoidRootPart")
     if not h then return end
 
-    -- 监听 Size 被改回（服务器重置/走远回来），立刻补一次
     if not watchedRoot[h] then
         watchedRoot[h] = true
         pcall(function()
@@ -666,7 +637,6 @@ local function applyForPlayer(p)
     end
 end
 
--- 监听阵营属性变化，同步后立即重算
 local teamConns = {}
 local function bindTeamWatch(p)
     if p == LP then return end
@@ -686,7 +656,6 @@ local function bindRangePlayer(p)
     if p == LP then return end
     if rangeConns[p] then pcall(function() rangeConns[p]:Disconnect() end) end
 
-    -- 重生
     rangeConns[p] = p.CharacterAdded:Connect(function()
         task.wait(1.0)
         applyForPlayer(p)
@@ -698,8 +667,6 @@ local function bindRangePlayer(p)
 
     bindTeamWatch(p)
 
-    -- 关键修复：新玩家加入时 Character 已存在，CharacterAdded 不会再触发
-    -- 分四拍尝试，等 currentTeam 属性与 Character 复制完成
     task.spawn(function()
         task.wait(0.4)
         applyForPlayer(p)
@@ -712,7 +679,6 @@ local function bindRangePlayer(p)
     end)
 end
 
--- 全量补漏：范围开关开着时，每 2 秒扫一遍，新进场 / 复活 / 换阵营都能自愈
 local rangeSweep = nil
 local function startRangeSweep()
     if rangeSweep then return end
@@ -767,9 +733,6 @@ local function setRangeB(on)
     end
 end
 
--- ==========================================
--- 防录屏 Tab 范围控件（全体生效）
--- ==========================================
 PG_Flup_L:CreateToggle({
     Name = "开启范围",
     CurrentValue = false,
@@ -862,9 +825,6 @@ PG_Flup_R:CreateButton({
     end,
 })
 
--- ==========================================
--- 范围 Tab 控件（仅白名单生效）
--- ==========================================
 local PG_Range_L = RangeTab:AddLeftGroupbox({Name="范围",Icon="move"})
 local PG_Range_R = RangeTab:AddRightGroupbox({Name="参数",Icon="sliders"})
 
@@ -939,9 +899,6 @@ PG_Range_R:CreateSlider({
     end,
 })
 
--- ==========================================
--- 范围 Tab 白名单（勾选=生效,显示昵称 + 用户名）
--- ==========================================
 local PG_Range_WL = RangeTab:AddRightGroupbox({Name="范围白名单",Icon="shield"})
 local wlCreated = {}
 
@@ -1001,14 +958,11 @@ PG_Range_WL:CreateButton({
         N("范围白名单","已刷新")
     end
 })
--- ==========================================
--- 枪械属性修改 Tab（完全原版动态移植）
--- ==========================================
+
 local PG_Qiang_L1 = qiangTab:AddLeftGroupbox({Name="弹药",Icon="box"})
 local PG_Qiang_L2 = qiangTab:AddLeftGroupbox({Name="全自动",Icon="repeat"})
 local PG_Qiang_R1 = qiangTab:AddRightGroupbox({Name="射速",Icon="gauge"})
 
---// 1. 尝试加载内部模块（原版逻辑 + 兜底保障）
 local Devv, ClientTools
 pcall(function()
     Devv = require(RS:WaitForChild("Devv"))
@@ -1016,12 +970,12 @@ pcall(function()
 end)
 
 local function getTool()
-    -- 如果内部模块能拿到，优先用内部模块
+
     if ClientTools and ClientTools.GetLocalEquippedTool then
         local okT, t = pcall(function() return ClientTools.GetLocalEquippedTool() end)
         if okT and t then return t end
     end
-    -- 兜底：如果没拿到，直接从角色身上抓取手持工具，防止失效
+
     local char = LP.Character
     return char and char:FindFirstChildOfClass("Tool") or nil
 end
@@ -1032,7 +986,6 @@ local function getShooter(tool)
     return okS and s or nil
 end
 
---// 2. 配置表
 local W = {
     InfAmmo      = false,
     AutoData     = false,
@@ -1049,7 +1002,6 @@ local W = {
 
 local stat = { tool = "-", mode = "-", ammo = "-", shoot = "-" }
 
---// 3. 射速字段搜索
 local rateOrigin = setmetatable({}, { __mode = "k" })
 
 local RATE_INTERVAL = {
@@ -1098,7 +1050,6 @@ local function applyRate(tbl)
     end
 end
 
---// 4. 全自动相关
 local morphed = setmetatable({}, { __mode = "k" })
 
 local AUTO_MAP = {
@@ -1190,7 +1141,6 @@ local function restoreAll()
     end
 end
 
---// 5. 暴力解锁开火冷却
 local function unlockShooter(sh)
     if not sh then return end
     for _, k in ipairs({ "shooting", "firing", "isFiring", "canFire", "canShoot", "isReloading" }) do
@@ -1205,11 +1155,8 @@ local function unlockShooter(sh)
     end
 end
 
-
 local rapidOrigin = setmetatable({}, { __mode = "k" })
 
--- 不改 fireDebounce：游戏自己每帧那次 _shoot 保持原速，命中判定配额留给我们的循环
--- 只做两件事：跳过上膛、记录 overrideChamber 原值供还原
 local function rapidPrep(tool, shooter)
     if type(tool) ~= "table" then return end
     if not rapidOrigin[tool] then
@@ -1233,14 +1180,10 @@ local function rapidRestore(tool)
     rapidOrigin[tool] = nil
 end
 
--- 单帧内连打
--- tool.shooting 就是玩家开火键的按下状态（MS-Input#7 / _inputPrimary 写它）
--- 只有它为 true（手指按着）才连打，松手立刻停。不碰这个值。
 local function rapidBurst(tool, shooter, count)
     if type(shooter) ~= "table" then return 0 end
     if type(tool) ~= "table" then return 0 end
 
-    -- 闸门：玩家必须自己按着开火键
     if tool.shooting ~= true then return 0 end
 
     local fn = shooter._shoot
@@ -1258,14 +1201,12 @@ local function rapidBurst(tool, shooter, count)
     local mag = tool.ammoData and tool.ammoData.magSize
 
     for i = 1, maxChamber do
-        -- 每轮开头重读，玩家松手就立刻停（_shoot 不再被叫）
+
         if tool.shooting ~= true then break end
 
-        -- 弹匣空且没开无限子弹，停手让游戏自己走换弹
         local a = shooter.ammo
         if type(a) == "number" and a <= 0 and not W.InfAmmo then break end
 
-        -- 归零上一发的时间戳，让 _shoot 里的 fireDebounce 判断放行
         shooter.lastShot = 0
         if type(shooter.lastFire) == "number" then shooter.lastFire = 0 end
         if type(tool.toolState) == "table" and W.SkipChamber then
@@ -1276,7 +1217,6 @@ local function rapidBurst(tool, shooter, count)
         if not ok then break end
         fired = fired + 1
 
-        -- 无限子弹：只在需要时补满，不介入 shooting 状态
         if W.InfAmmo and type(mag) == "number" and mag > 0 then
             shooter.ammo = mag
             if type(tool.toolState) == "table" then
@@ -1285,12 +1225,9 @@ local function rapidBurst(tool, shooter, count)
         end
     end
 
-    -- 不写 tool.shooting。_shoot 内部若因空弹把它置 false 就保持 false，
-    -- 松手时 _inputPrimary 会自己写 false。任何情况下都不由我们赋值。
     return fired
 end
 
---// 6. 主循环维护
 local wasAuto = false
 
 RunService.Heartbeat:Connect(function()
@@ -1327,7 +1264,6 @@ RunService.Heartbeat:Connect(function()
     if rateOn then applyRate(shooter) end
     if W.UnlockFire then unlockShooter(shooter) end
 
-    -- 瞬发：仅在按住开火键时一帧内连打；松手不动作
     if W.Rapid then
         rapidPrep(tool, shooter)
         local n = rapidBurst(tool, shooter, W.RapidPerFrame)
@@ -1469,9 +1405,6 @@ PG_Qiang_R1:CreateToggle({
     Callback = function(v) W.NoRecoil = v end,
 })
 
--- ==========================================
--- 准心 Tab（缓存 UIStroke，降频变色）
--- ==========================================
 local PG_Cross_L = CrossTab:AddLeftGroupbox({Name="准星样式",Icon="crosshair"})
 local PG_Cross_R = CrossTab:AddRightGroupbox({Name="外观",Icon="sliders"})
 do
@@ -1540,22 +1473,18 @@ do
     PG_Cross_R:CreateSlider({Name="透明度",Range={0,1},Increment=0.05,CurrentValue=0,Flag="CHAlpha",Callback=function(v) C.Alpha=v; upColors() end})
 end
 
--- ==========================================
--- 音乐 Tab
--- ==========================================
 local PG_Music_L = MusicTab:AddLeftGroupbox({Name="曲目控制",Icon="music"})
 local PG_Music_R = MusicTab:AddRightGroupbox({Name="播放参数",Icon="volume"})
 do
 local SS=game:GetService("SoundService")
 local TR={
-    ["PHONK"]={url="https://raw.githubusercontent.com/ggsq1741-debug/cQ/refs/heads/main/PHONK.ogg",f="PHONK.ogg"},
     ["挂哥进行曲"]={url="https://raw.githubusercontent.com/ggsq1741-debug/cQ/refs/heads/main/beibeibei.ogg",f="t2.ogg"},
     ["10年老兵"]={url="https://raw.githubusercontent.com/ggsq1741-debug/cQ/refs/heads/main/nklw.ogg",f="t3.ogg"},
     ["美国人"]={url="https://raw.githubusercontent.com/ggsq1741-debug/BAL/refs/heads/main/%E7%BE%8E%E5%9B%BD%E4%BA%BA.ogg",f="t4.ogg"},
-    ["游京"]={url="https://raw.githubusercontent.com/ggsq1741-debug/BAL/refs/heads/main/%E6%B8%B8%E4%BA%AC.ogg",f="t5.ogg"},
-    ["夜色"]={url="https://raw.githubusercontent.com/ggsq1741-debug/BAL/refs/heads/main/%E5%A4%9C%E8%89%B2.ogg",f="t6.ogg"}
+    ["游京"]={url="https://raw.githubusercontent.com/ggsq1741-debug/cQ/refs/heads/main/youjin.ogg",f="t5.ogg"},
+    ["不知名"]={url="https://raw.githubusercontent.com/ggsq1741-debug/cQ/refs/heads/main/bzm.ogg",f="t6.ogg"}
 }
-local DEF="PHONK"; local names={}; for n in pairs(TR) do table.insert(names,n) end; table.sort(names)
+local DEF="游京"; local names={}; for n in pairs(TR) do table.insert(names,n) end; table.sort(names)
     _G.WindUIMusic=_G.WindUIMusic or Instance.new("Sound")
     local snd=_G.WindUIMusic; snd.Name="MPlayer"; snd.Volume=0.5; snd.Looped=true; snd.Parent=SS
     local ready,cur=false,DEF
@@ -1587,9 +1516,6 @@ local DEF="PHONK"; local names={}; for n in pairs(TR) do table.insert(names,n) e
     PG_Music_R:CreateToggle({Name="循环播放",CurrentValue=true,Flag="MusLoop",Callback=function(v) snd.Looped=v end})
 end
 
--- ==========================================
--- 甩飞 Tab（PostSimulation 清角速度）
--- ==========================================
 local PG_Swing_L = SwingTab:AddLeftGroupbox({Name="甩飞触发",Icon="wind"})
 local PG_Swing_R = SwingTab:AddRightGroupbox({Name="甩飞参数",Icon="sliders"})
 do
@@ -1721,9 +1647,6 @@ do
     LP.CharacterAdded:Connect(function() task.wait(0.5); if LF.Running then LF.Stop() end; unlockCam() end)
 end
 
--- ==========================================
--- 亚洲车王 Tab
--- ==========================================
 local PG_Car_L = CarTab:AddLeftGroupbox({Name="视角稳定",Icon="camera"})
 local PG_Car_R = CarTab:AddRightGroupbox({Name="防抖参数",Icon="sliders"})
 do
@@ -1776,9 +1699,7 @@ do
     PG_Car_R:CreateSlider({Name="平滑程度",Range={0,0.9},Increment=0.05,CurrentValue=0.3,Flag="CamStabSmooth",Callback=function(v) S.Smooth=v end})
     PG_Car_R:CreateButton({Name="飞车脚本",Callback=function() task.spawn(function() loadstring(game:HttpGet("https://raw.githubusercontent.com/ggsq1741-debug/cQ/refs/heads/main/GUI.lua"))() end) end})
 end
--- ==========================================
--- 车辆加速（移植进「车辆化」Tab）
--- ==========================================
+
 local PG_Car_L2 = CarTab:AddLeftGroupbox({Name="车辆加速",Icon="gauge"})
 local PG_Car_R2 = CarTab:AddRightGroupbox({Name="加速参数",Icon="sliders"})
 do
@@ -1855,9 +1776,7 @@ do
     end})
     PG_Car_R2:CreateToggle({Name="只加速自己的车（严格）",CurrentValue=true,Flag="VehBoostStrict",Callback=function(v) VEH.strict=v end})
 end
--- ==========================================
--- 自动农场 Tab（启停式循环）
--- ==========================================
+
 local PG_Farm_L = FarmTab:AddLeftGroupbox({Name="农场主功能",Icon="wheat"})
 local PG_Farm_R = FarmTab:AddRightGroupbox({Name="参数/交互类型",Icon="sliders"})
 do
@@ -1874,7 +1793,9 @@ do
     local function gHum() local c=LP.Character; return c and c:FindFirstChildOfClass("Humanoid") end
     local function gGizmos(hrp)
         local list={}; if not CG then return list end
-        local ok2,src=pcall(debug.getupvalue,CG.Get,1); if not ok2 or type(src)~="table" then return list end
+        local ok2,a,b=pcall(debug.getupvalue,CG.Get,1)
+        local src = type(a)=="table" and a or (type(b)=="table" and b or nil)
+        if not ok2 or not src then return list end
         for k,v in pairs(src) do if k and type(v)=="table" and v.position then v.objectId=v.objectId or k; v.dist=hrp and (hrp.Position-v.position).Magnitude or math.huge; table.insert(list,v) end end
         table.sort(list,function(a,b) return a.dist<b.dist end); return list
     end
@@ -1979,9 +1900,6 @@ do
     end
 end
 
--- ==========================================
--- 远程击杀 Tab
--- ==========================================
 local PG_Rem_L = RemoteTab:AddLeftGroupbox({Name="远程击杀",Icon="target"})
 local PG_Rem_R = RemoteTab:AddRightGroupbox({Name="说明",Icon="info"})
 do
@@ -2002,9 +1920,6 @@ do
     Players.PlayerRemoving:Connect(function(p) if p.Name==sel then sel="无" end end)
 end
 
--- ==========================================
--- 光环 Tab（合并调度器 + 白名单）
--- ==========================================
 local PG_Aura_L = AuraTab:AddLeftGroupbox({Name="踩踏/逮捕",Icon="award"})
 local PG_Aura_R = AuraTab:AddRightGroupbox({Name="抓取/救援",Icon="award"})
 do
@@ -2055,7 +1970,6 @@ do
         PG_Aura_R:CreateToggle({Name="启用救援",CurrentValue=false,Flag="AuraRevive",Callback=function(v) C.Revive.Enabled=v end})
         PG_Aura_R:CreateSlider({Name="救援间隔",Range={0.01,5},Increment=0.01,CurrentValue=0.5,Flag="AuraReviveI",Callback=function(v) C.Revive.Interval=v end})
 
-        -- ⭐ 白名单（勾上 = 光环跳过该玩家）
         _G.WL = _G.WL or {}
         local PG_Aura_WL = AuraTab:AddRightGroupbox({Name="光环白名单",Icon="shield"})
         local AuraWL_Created = {}
@@ -2111,9 +2025,7 @@ do
         AuraTab:AddLeftGroupbox({Name="光环",Icon="award"}):CreateButton({Name="提示",Callback=function() N("光环","需在《通缉》游戏内使用") end})
     end
 end
--- ==========================================
--- 辅助瞄准 Tab
--- ==========================================
+
 local PG_Aim_L = AimTab:AddLeftGroupbox({Name="辅助瞄准",Icon="crosshair"})
 local PG_Aim_R = AimTab:AddRightGroupbox({Name="FOV/阵营",Icon="circle"})
 do
@@ -2153,13 +2065,13 @@ do
             end
             return "civilian"
         end
-        
+
         local function isTeam(p)
             if p==LP then return true end
             local a,b=camp(LP),camp(p)
             return a==b
         end
-        
+
         local function allow(p)
             if _G.WL and _G.WL[p.Name] == true then return false end
 
@@ -2168,31 +2080,27 @@ do
             local isSyn = (c == "syndicate")
             local isCiv = not (isPol or isSyn)
 
-            -- 平民不瞄
             if A.IgCivilian and isCiv then return false end
 
-            -- ⭐ 倒地/血量不瞄准（低于200不瞄）
             if A.IgDowned then
                 local ph = p.Character and p.Character:FindFirstChildOfClass("Humanoid")
                 if ph then
-                    if ph.Health < 200 then 
-                        return false 
+                    if ph.Health < 200 then
+                        return false
                     end
                 end
-                
+
                 local dn = p:GetAttribute("isDowned") or p:GetAttribute("knocked") or p:GetAttribute("crawling")
                 if dn == true then return false end
             end
 
-            -- 阵营过滤
-            if A.Camp~="全部" then 
+            if A.Camp~="全部" then
                 if A.Camp=="仅警察" and not isPol then return false end
                 if A.Camp=="仅帮派" and not isSyn then return false end
                 if A.Camp=="仅平民" and not isCiv then return false end
-                return true 
+                return true
             end
-            
-            -- 队伍过滤
+
             if A.IgTeam and isTeam(p) then return false end
             return true
         end
@@ -2293,23 +2201,22 @@ do
         PG_Aim_L:CreateSlider({Name="垂直速度",Range={0.1,5},Increment=0.1,CurrentValue=1,Flag="AimSY",Callback=function(v) A.SY=v end})
         PG_Aim_L:CreateSlider({Name="水平预判",Range={0,7},Increment=0.01,CurrentValue=2.8,Flag="AimPX",Callback=function(v) A.PX=v end})
         PG_Aim_L:CreateSlider({Name="垂直预判",Range={0,7},Increment=0.01,CurrentValue=2.6,Flag="AimPY",Callback=function(v) A.PY=v end})
-        
+
         PG_Aim_R:CreateToggle({Name="显示FOV圈",CurrentValue=false,Flag="AimFOV",Callback=function(v) A.ShowFOV=v; upCir() end})
         PG_Aim_R:CreateToggle({Name="屏幕中心固定",CurrentValue=true,Flag="AimFOVFix",Callback=function(v) A.FOVFix=v; upCir() end})
         PG_Aim_R:CreateSlider({Name="FOV半径",Range={20,1000},Increment=5,CurrentValue=250,Flag="AimFOVR",Callback=function(v) A.FOVR=v; upCir() end})
         PG_Aim_R:CreateSlider({Name="线条粗细",Range={1,8},Increment=1,CurrentValue=2,Flag="AimFOVT",Callback=function(v) A.FOVT=v; upCir() end})
         PG_Aim_R:CreateSlider({Name="透明度",Range={0,1},Increment=0.05,CurrentValue=0.3,Flag="AimFOVA",Callback=function(v) A.FOVA=v; upCir() end})
         PG_Aim_R:CreateDropdown({Name="圈颜色",Options={"紫","红","绿","蓝","白","黄"},CurrentOption="紫",AllowNone=false,Flag="AimFOVC",Callback=function(v) local M={["紫"]=Color3.fromRGB(190,120,255),["红"]=Color3.fromRGB(255,80,80),["绿"]=Color3.fromRGB(80,255,120),["蓝"]=Color3.fromRGB(80,160,255),["白"]=Color3.fromRGB(255,255,255),["黄"]=Color3.fromRGB(255,220,80)}; A.FOVC=M[v] or M["紫"]; upCir() end})
-        
+
         PG_Aim_R:CreateToggle({Name="忽略队友(仅全部)",CurrentValue=true,Flag="AimIgTeam",Callback=function(v) A.IgTeam=v end})
-        
+
         PG_Aim_R:CreateToggle({Name="倒地不瞄准",CurrentValue=false,Flag="AimIgDowned",Callback=function(v) A.IgDowned=v end})
         PG_Aim_R:CreateToggle({Name="平民不瞄准(强扫)",CurrentValue=false,Flag="AimIgCivilian",Callback=function(v) A.IgCivilian=v end})
-        
+
         PG_Aim_R:CreateDropdown({Name="只吸附阵营",Options={"全部","仅警察","仅帮派","仅平民"},CurrentOption="全部",AllowNone=false,Flag="AimCamp",Callback=function(v) A.Camp=v end})
         PG_Aim_R:CreateToggle({Name="掩体检测",CurrentValue=true,Flag="AimWall",Callback=function(v) A.Wall=v end})
 
-        -- 白名单
         local PG_Aim_WL = AimTab:AddRightGroupbox({Name="白名单",Icon="shield"})
         _G.WL = _G.WL or {}
         local AimWL_Created = {}
@@ -2477,9 +2384,6 @@ do
     end))
 end
 
--- ==========================================
--- ESP Tab（复用表）
--- ==========================================
 local PG_ESP_L = ESPTab:AddLeftGroupbox({Name="基础显示",Icon="eye"})
 local PG_ESP_R = ESPTab:AddRightGroupbox({Name="射线/属性",Icon="activity"})
 do
@@ -2559,9 +2463,6 @@ do
     Players.PlayerRemoving:Connect(function(p) if p.Character and ESP[p.Character] then destroy(ESP[p.Character]); ESP[p.Character]=nil end end)
 end
 
--- ==========================================
--- ESP2 Tab
--- ==========================================
 local PG_ESP2_L = ESP2Tab:AddLeftGroupbox({Name="ESP2",Icon="eye"})
 local PG_ESP2_R = ESP2Tab:AddRightGroupbox({Name="参数",Icon="sliders"})
 do
@@ -2614,18 +2515,12 @@ do
     PG_ESP2_R:CreateSlider({Name="方框粗细",Range={1,5},Increment=1,CurrentValue=1,Flag="ESP2BT",Callback=function(v) BT=v end})
 end
 
--- ==========================================
--- 物品ESP Tab（单心跳 + DescendantAdded）
--- ==========================================
--- ==========================================
--- 物品ESP Tab（加总开关）
--- ==========================================
 local PG_Item_L = ItemTab:AddLeftGroupbox({Name="变卖物",Icon="coins"})
 local PG_Item_R = ItemTab:AddRightGroupbox({Name="枪械/其他",Icon="crosshair"})
 do
     local ActiveTags = {}
     local TARGETS = {}
-    local ItemESPActive = false   -- ⭐ 总开关
+    local ItemESPActive = false
 
     local function clearTag(obj)
         if not obj then return end
@@ -2676,14 +2571,13 @@ do
     end
 
     workspace.DescendantAdded:Connect(function(obj)
-        if not ItemESPActive then return end   -- ⭐ 总开关关了就不标记
+        if not ItemESPActive then return end
         if obj:IsA("BasePart") or obj:IsA("Model") then
             local cfg=TARGETS[obj.Name]
             if cfg then mk(obj,cfg.col,cfg.label,cfg.icon) end
         end
     end)
 
-    -- ⭐ 总开关，默认关
     PG_Item_L:CreateToggle({
         Name = "启用物品ESP",
         CurrentValue = false,
@@ -2691,7 +2585,7 @@ do
         Callback = function(v)
             ItemESPActive = v
             if not v then
-                -- 关闭时清掉所有已标记
+
                 for obj in pairs(ActiveTags) do clearTag(obj) end
                 for _,obj in ipairs(workspace:GetDescendants()) do
                     if obj:FindFirstChild("ESP_Highlight") then clearTag(obj) end
@@ -2724,9 +2618,6 @@ do
     btn(PG_Item_R,"ARX-160",Color3.fromRGB(50,128,255),"ARX-160","")
 end
 
--- ==========================================
--- 删除 Tab
--- ==========================================
 local PG_Del_L = DeleteTab:AddLeftGroupbox({Name="删除对象",Icon="trash-2"})
 local PG_Del_R = DeleteTab:AddRightGroupbox({Name="说明",Icon="info"})
 do
@@ -2745,9 +2636,6 @@ do
     PG_Del_R:CreateButton({Name="仅本地删除",Callback=function() Library:Notify({Title="说明",Content="本页删除仅本地生效，别人视角仍存在",Type="Info",Duration=6}) end})
 end
 
--- ==========================================
--- 娱乐 Tab（补完天黑2）
--- ==========================================
 local PG_Fun_L = FunTab:AddLeftGroupbox({Name="娱乐功能",Icon="zap"})
 local PG_Fun_R = FunTab:AddRightGroupbox({Name="天气/光照",Icon="cloud"})
 do
@@ -2791,9 +2679,6 @@ do
     end})
 end
 
--- ==========================================
--- 购买 Tab（纯开关版）
--- ==========================================
 do
     local SHOP = { Selling = false, BuyingC4 = false, Refilling = false, ChiefSell = false, ChiefStreak = 0 }
 
@@ -2807,7 +2692,6 @@ do
         return net
     end
 
-    -- 循环出售（0.1 秒一次）
     task.spawn(function()
         local last = 0
         while true do
@@ -2835,7 +2719,6 @@ do
         end
     end)
 
-    -- 循环买 C4（1 秒一次）
     task.spawn(function()
         local acc = 0
         while true do
@@ -2867,7 +2750,6 @@ do
         end
     end)
 
-    -- 循环补弹（0.1 秒一次）
     task.spawn(function()
         local acc = 0
         while true do
@@ -2893,7 +2775,6 @@ do
         end
     end)
 
-    -- 快速出售 Chief（固定 0.01s，Net 缓存）
     task.spawn(function()
         local Net = nil
         while true do
@@ -2957,9 +2838,7 @@ do
     })
 
 end
--- ==========================================
--- FPS优化 Tab（性能降质移植版）
--- ==========================================
+
 do
     local PERF = {
         Particles = false,
@@ -2974,7 +2853,6 @@ do
     local materialRecords, materialSeen = {}, {}
     local waterRecord, shadowRecord     = nil, nil
 
-    -- ===== 粒子 =====
     local PARTICLE_CLASS = {
         ParticleEmitter = true, Smoke = true, Fire = true,
         Sparkles = true, Trail = true, Beam = true,
@@ -3018,7 +2896,6 @@ do
         end
     end)
 
-    -- ===== 阴影 =====
     local function applyShadows(on)
         PERF.Shadows = on
         if on then
@@ -3030,7 +2907,6 @@ do
         end
     end
 
-    -- ===== 后处理 =====
     local EFFECT_CLASS = {
         Atmosphere = true, BloomEffect = true, BlurEffect = true,
         DepthOfFieldEffect = true, SunRaysEffect = true,
@@ -3064,7 +2940,6 @@ do
         end
     end
 
-    -- ===== 材质 =====
     local function simplifyOne(part)
         if not part:IsA("BasePart") then return end
         if materialSeen[part] then return end
@@ -3102,7 +2977,6 @@ do
         end
     end)
 
-    -- ===== 水面 =====
     local function applyWater(on)
         PERF.Water = on
         local terrain = workspace:FindFirstChildOfClass("Terrain")
@@ -3137,7 +3011,6 @@ do
         return 0
     end
 
-    -- ===== 还原 =====
     local function restoreAll()
         local nPart = applyParticles(false)
         local nFx   = applyEffects(false)
@@ -3149,7 +3022,6 @@ do
             nPart, nFx, nMat, nWtr), 4)
     end
 
-    -- ===== 界面 =====
     local PG_FPS_L = FPSTab:AddLeftGroupbox({ Name = "降质项", Icon = "zap" })
     local PG_FPS_R = FPSTab:AddRightGroupbox({ Name = "批量与说明", Icon = "sliders" })
 
@@ -3218,13 +3090,7 @@ do
         end,
     })
 end
--- ==========================================
--- 设置 Tab（中文）
--- ==========================================
 
--- ==========================================
--- 太极魂环 (hunhuanTab)
--- ==========================================
 do
     local SR = {
         on = false,
@@ -3304,7 +3170,7 @@ do
                 end
             end
         end
-        -- 鱼眼
+
         srCircle(body, 0.11, 0.445, 0.195, WHITE)
         srCircle(body, 0.11, 0.445, 0.695, BLACK)
     end
@@ -3430,7 +3296,6 @@ do
             plate.Size = Vector3.new(SR.size * 2, 0.05, SR.size * 2)
         end
 
-        -- 用 Part 的 CFrame 旋转(最稳), 不依赖 GUI 的 Rotation
         local hrp = char and (char.PrimaryPart or char:FindFirstChild("HumanoidRootPart"))
         if hrp and plate and plate.Parent then
             plate.CFrame = hrp.CFrame * CFrame.new(0, -3, 0) * CFrame.Angles(0, math.rad(sSpinA), 0)
@@ -3527,9 +3392,6 @@ do
     })
 end
 
--- ==========================================
--- 新版本坦克设置 (Tank ESP + 本地控制)
--- ==========================================
 do
     local TS = { ESP = false, Box = true, Name = true, Dist = true, Health = true, MaxDist = 600, BoxColor = Color3.fromRGB(255,70,70) }
     local st = { found = false, hp = nil, maxhp = nil, dist = nil }
@@ -3648,7 +3510,6 @@ do
         else tdist.Visible = false end
     end)
 
-    -- 本地控制
     local ctrl = { Lock = false, Target = nil }
     local function tankPivot(mob)
         local okp, p = pcall(function() return mob:GetPivot() end)
@@ -3750,16 +3611,13 @@ do
     })
 end
 
--- ==========================================
--- 物品 ESP (Local.Gizmos) + 地堡删除
--- ==========================================
 local okIP, errIP = pcall(function()
     local cfg = { On = false, MaxDist = 300, From = "底部中间", OnlyPass = false,
-                  SnowPile = false, SnowTool = false, Coords = false }
+                  SnowPile = false, SnowTool = false, Present = false, Coords = false }
     local function anySpecial()
         return cfg.SnowPile or cfg.SnowTool
     end
-    -- 判断是不是 NPC/角色：自身或任意祖先是带 Humanoid 的 Model，或玩家角色
+
     local function isCharacter(o)
         if not o then return false end
         local okc, plr = pcall(function() return Players:GetPlayerFromCharacter(o) end)
@@ -3771,9 +3629,7 @@ local okIP, errIP = pcall(function()
         end
         return false
     end
-    print("[ItemESP] build-v6 全 Gui 绘制")
     local items = {}
-    -- ===== 精灵显示：固定坐标立序号光柱（独立分组，1..N）=====
     local COORD_POINTS = {
         { -2839.22998046875, 80.29338073730469, 1691.3040771484375 },
         { -2874.843505859375, 39.24869155883789, 1773.825927734375 },
@@ -3840,7 +3696,7 @@ local okIP, errIP = pcall(function()
                 coordBeacons[i] = b
             end
             if camPos and b.label then
-                local txt = tostring(i)   -- 只显示序号 1、2、3、4…，不显示坐标
+                local txt = tostring(i)
                 if b.label.Text ~= txt then b.label.Text = txt end
             end
         end
@@ -3848,7 +3704,7 @@ local okIP, errIP = pcall(function()
             if not COORD_POINTS[id] then pcall(function() b.part:Destroy() end); coordBeacons[id] = nil end
         end
     end
-    -- 清掉上次注入残留的信标
+
     pcall(function()
         for _, d in ipairs(workspace:GetChildren()) do
             if d.Name == "XXOO_ElfBeacon" or d.Name == "XXOO_CoordBeacon" then d:Destroy() end
@@ -3881,6 +3737,8 @@ local okIP, errIP = pcall(function()
         ["militarychest"] = "军用箱", ["pelicancase"] = "鹈鹕箱", ["worldsafe"] = "世界保险箱",
         ["jewelspawn"] = "珠宝柜", ["displaycase"] = "展示柜", ["pc block"] = "PC机箱",
         ["autobreakjewel"] = "自动打玻璃", ["break glass"] = "电锯打玻璃",
+        ["large present"] = "大礼物盒", ["medium present"] = "中礼物盒",
+        ["small present"] = "小礼物盒", ["present"] = "礼物盒",
     }
     local WORDMAP = {
         { "Assault Rifle", "突击步枪" }, { "Sniper Rifle", "狙击步枪" },
@@ -3900,11 +3758,26 @@ local okIP, errIP = pcall(function()
         { "Spawn", "刷新点" }, { "Display", "展示" }, { "Station", "站" },
         { "Gas", "加油" }, { "Drink", "饮料" }, { "Food", "食物" },
         { "Main", "主" }, { "Break", "打" }, { "Glass", "玻璃" },
+        { "Large Present", "大礼物盒" }, { "Medium Present", "中礼物盒" },
+        { "Small Present", "小礼物盒" }, { "Present", "礼物盒" },
     }
     local function translate(name)
         local seg = tostring(name):match("([^%.]+)$") or tostring(name)
         local low = seg:lower()
+
+        if low:find("present", 1, true) then
+            if low:find("large", 1, true) then return "大礼物盒"
+            elseif low:find("medium", 1, true) then return "中礼物盒"
+            elseif low:find("small", 1, true) then return "小礼物盒"
+            elseif low:find("pear", 1, true) then return "梨礼物盒"
+            else return "礼物盒" end
+        end
         if CN[low] then return CN[low] end
+
+        local nospace = low:gsub("%s+", "")
+        for k, v in pairs(CN) do
+            if k:gsub("%s+", "") == nospace then return v end
+        end
         local out = seg
         for _, p in ipairs(WORDMAP) do out = out:gsub(p[1], p[2]) end
         if out:match("[A-Za-z]") then return "物品" end
@@ -3927,7 +3800,6 @@ local okIP, errIP = pcall(function()
         return c
     end
 
--- 真包围盒：Model 用 GetBoundingBox，不用 Pivot
     local function bbOf(o)
         if o:IsA("BasePart") then return o.CFrame, o.Size end
         if o:IsA("Attachment") then return CFrame.new(o.WorldPosition), Vector3.new(1, 1, 1) end
@@ -3964,8 +3836,62 @@ local okIP, errIP = pcall(function()
         return code
     end
 
-    -- 全部用 Gui 画：方框、射线、文字都在 ScreenGui 里，
-    -- 和文字同一个坐标系，不会再出现「字在物品上、框在空地上」。
+    local NAMEF_ATTRS = { "itemName","ItemName","displayName","DisplayName","Item","item",
+                          "itemType","ItemType","Type","type","Name","name","title","Title" }
+    local GENERIC_NAMES = { ["worlditem"]=true, ["world item"]=true, ["item"]=true,
+        ["lootable"]=true, ["spawn"]=true, ["物品"]=true, ["世界物品"]=true,
+        ["可搜刮"]=true, ["可搜"]=true, ["刷新点"]=true,
+        ["gizmo"]=true, ["prop"]=true, ["static"]=true, ["dynamic"]=true }
+    local function isGenericName(n)
+        return GENERIC_NAMES[tostring(n):lower()] == true
+    end
+
+    local function isBadName(s)
+        if type(s) ~= "string" then return true end
+        local t = s:match("^%s*(.-)%s*$")
+        if t == "" or isGenericName(t) then return true end
+        if t:match("^%d+:$") or t:match("^%d+:%d+") or t:match("^[%d%s%.]+$") then return true end
+        if #t > 40 then return true end
+        return false
+    end
+    local function cleanItemName(s)
+        s = tostring(s)
+        s = s:gsub("^%s*(Grab|Take|Pick ?up|Open|Use|Collect)%s+", "")
+        s = s:gsub("%s*CODE:.*$", "")
+        return s:match("^%s*(.-)%s*$")
+    end
+    local function resolveName(o)
+
+        for _, k in ipairs(NAMEF_ATTRS) do
+            local ok, v = pcall(function() return o:GetAttribute(k) end)
+            if ok and type(v) == "string" and v ~= "" then
+                local c = cleanItemName(v)
+                if not isBadName(c) then return c end
+            end
+        end
+        local okd, descs = pcall(function() return o:GetDescendants() end)
+        if okd and descs then
+
+            for _, d in ipairs(descs) do
+                if (d:IsA("Model") or d:IsA("BasePart")) and tostring(d.Name):lower():find("present", 1, true) then
+                    return d.Name
+                end
+            end
+
+            for _, d in ipairs(descs) do
+                for _, k in ipairs(NAMEF_ATTRS) do
+                    local ok, v = pcall(function() return d:GetAttribute(k) end)
+                    if ok and type(v) == "string" and v ~= "" then
+                        local c = cleanItemName(v)
+                        if not isBadName(c) then return c end
+                    end
+                end
+            end
+        end
+
+        return o.Name
+    end
+
     local POOL = 400
     local SG_NAME = "TankeItemESP2"
     local oldGui = LP:FindFirstChild("PlayerGui") and LP.PlayerGui:FindFirstChild(SG_NAME)
@@ -4035,30 +3961,135 @@ local okIP, errIP = pcall(function()
         local lf = workspace:FindFirstChild("Local")
         local f = lf and lf:FindFirstChild("Gizmos")
         local list = {}
-        -- 没有任何特殊选项时：全部绘制（原逻辑）
-        -- 只要开了任意特殊选项：就不再画全部，只画被选中的那几个
-        if (not anySpecial()) and f then
-            for _, o in ipairs(f:GetChildren()) do
-                if not blocked(o.Name) and not isCharacter(o) then
-                    if (not cfg.OnlyPass) or passFilter(o.Name) then
-                        local cf, size = bbOf(o)
-                        if cf then
-                            local rad = math.max(size.X, size.Y, size.Z) * 0.5
-                            if rad < 0.05 then rad = 0.05 end
-                            list[#list + 1] = {
-                                center = cf.Position,
-                                radius = rad,
-                                top = cf.Position + Vector3.new(0, size.Y * 0.5, 0),
-                                name = o.Name,
-                                code = codeOf(o),
-                            }
+
+        local registry = nil
+        pcall(function()
+            local CG = require(RS.Client.Wanted.Modules.ClientGizmos)
+            local ok2, a, b = pcall(debug.getupvalue, CG.Get, 1)
+            if ok2 then
+                if type(b) == "table" then registry = b
+                elseif type(a) == "table" then registry = a end
+            end
+        end)
+        local function gizmoRealName(o)
+            local oid = o and o:GetAttribute("objectId")
+            local v = oid and registry and registry[oid]
+            if type(v) == "table" then
+                local p = v.properties
+                local nm = (type(p) == "table" and p.toolName) or v.toolName
+                if type(nm) == "string" and nm ~= "" and not isBadName(nm) then return nm end
+                if type(v.gizmoType) == "string" and v.gizmoType ~= "" and not isGenericName(v.gizmoType) then
+                    return v.gizmoType
+                end
+            end
+            return nil
+        end
+
+        local presentPos = {}
+        local GENERIC = { worlditem = true, ["world item"] = true, item = true, ["物品"] = true, ["世界物品"] = true }
+        if cfg.Present then
+            local seenPos = {}
+            local function addAtPos(pos, label)
+                if not pos then return end
+                local key = math.floor(pos.X) .. "," .. math.floor(pos.Y) .. "," .. math.floor(pos.Z)
+                if seenPos[key] then return end
+                seenPos[key] = true
+                presentPos[#presentPos + 1] = pos
+                list[#list + 1] = { center = pos, radius = 0.9, top = pos, name = label, code = nil }
+            end
+            local function addObj(o, label)
+                if not o then return end
+                local cf, size = bbOf(o)
+                if cf then
+                    local pos = cf.Position
+                    local key = math.floor(pos.X) .. "," .. math.floor(pos.Y) .. "," .. math.floor(pos.Z)
+                    if seenPos[key] then return end
+                    seenPos[key] = true
+                    presentPos[#presentPos + 1] = pos
+                    local rad = math.max(size.X, size.Y, size.Z) * 0.5
+                    if rad < 0.05 then rad = 0.05 end
+                    list[#list + 1] = { center = pos, radius = rad, top = pos + Vector3.new(0, size.Y * 0.5, 0), name = label or o.Name, code = nil }
+                end
+            end
+
+            if registry then
+                for k, v in pairs(registry) do
+                    if type(v) == "table" then
+                        local tn = (v.properties and v.properties.toolName) or v.toolName or v.name
+                        if type(tn) == "string" and tn:lower():find("present", 1, true) then
+
+                            local m = v.model
+                            if m and m.Parent then
+                                addObj(m, tn)
+                            elseif v.position then
+                                addAtPos(v.position, tn)
+                            end
+                        end
+                    end
+                end
+            end
+
+            local lt = lf and lf:FindFirstChild("Tools")
+            if lt then
+                for _, o in ipairs(lt:GetChildren()) do
+                    if tostring(o.Name):lower():find("present", 1, true) then addObj(o, o.Name) end
+                end
+            end
+
+            local props = workspace:FindFirstChild("Props")
+            if props then
+                local okp, allp = pcall(function() return props:GetDescendants() end)
+                if okp and allp then
+                    for _, o in ipairs(allp) do
+                        if o:IsA("Model") then
+                            local obj = tostring(o:GetAttribute("objectName") or "")
+                            local pn  = tostring(o:GetAttribute("propName") or "")
+                            local nm  = tostring(o.Name)
+                            if obj:lower():find("present", 1, true) or pn:lower():find("present", 1, true) or nm:lower():find("present", 1, true) then
+                                local label = obj
+                                if label == "" then label = pn end
+                                if label == "" then label = nm end
+                                addObj(o, label)
+                            end
                         end
                     end
                 end
             end
         end
 
-        -- ===== 特殊物品：雪球堆 / 雪球 =====
+        local function nearPresent(pos)
+            for _, pp in ipairs(presentPos) do
+                if (pos - pp).Magnitude < 6 then return true end
+            end
+            return false
+        end
+
+        if cfg.On and (not anySpecial()) and f then
+            for _, o in ipairs(f:GetChildren()) do
+                if not blocked(o.Name) and not isCharacter(o) then
+                    if (not cfg.OnlyPass) or passFilter(o.Name) then
+                        local cf, size = bbOf(o)
+                        if cf then
+                            local rn = gizmoRealName(o) or resolveName(o)
+                            local generic = GENERIC[tostring(rn):lower()] or GENERIC[tostring(o.Name):lower()]
+
+                            if not (generic and nearPresent(cf.Position)) then
+                                local rad = math.max(size.X, size.Y, size.Z) * 0.5
+                                if rad < 0.05 then rad = 0.05 end
+                                list[#list + 1] = {
+                                    center = cf.Position,
+                                    radius = rad,
+                                    top = cf.Position + Vector3.new(0, size.Y * 0.5, 0),
+                                    name = rn,
+                                    code = codeOf(o),
+                                }
+                            end
+                        end
+                    end
+                end
+            end
+        end
+
         local function addInst(o, label)
             local cf, size = bbOf(o)
             if cf then
@@ -4090,7 +4121,7 @@ local okIP, errIP = pcall(function()
     end
 
     local function render()
-        if not (cfg.On or anySpecial()) then hideAll() return end
+        if not (cfg.On or anySpecial() or cfg.Present) then hideAll() return end
         local cam = workspace.CurrentCamera
         if not cam then hideAll() return end
         local camPos = cam.CFrame.Position
@@ -4110,7 +4141,7 @@ local okIP, errIP = pcall(function()
                 if sp.Z > 0 then
                     list[#list + 1] = { it = it, d = d, sx = sp.X, sy = sp.Y }
                 elseif it.always then
-                    -- 精灵在背后/屏外：夹到屏幕边缘，做个方向光标
+
                     local rel = cam.CFrame:PointToObjectSpace(it.center)
                     local dx, dy = rel.X, -rel.Y
                     if dx == 0 and dy == 0 then dy = 1 end
@@ -4131,7 +4162,7 @@ local okIP, errIP = pcall(function()
             if s then
                 if i <= cap then
                     local e = list[i]
-                    -- 包围盒半径换算成屏幕像素：投中心 + 上偏移 / 右偏移
+
                     local pu = cam:WorldToViewportPoint(e.it.center + cam.CFrame.UpVector * e.it.radius)
                     local pr = cam:WorldToViewportPoint(e.it.center + cam.CFrame.RightVector * e.it.radius)
                     local hh, hw = 6, 6
@@ -4175,10 +4206,10 @@ local okIP, errIP = pcall(function()
     task.spawn(function()
         while true do
             task.wait(1)
-            if cfg.On or anySpecial() then pcall(scan) end
+            if cfg.On or anySpecial() or cfg.Present then pcall(scan) end
         end
     end)
-    -- 坐标点信标独立更新（不受物品 ESP 开关影响）
+
     task.spawn(function()
         while true do
             task.wait(0.5)
@@ -4191,7 +4222,7 @@ local okIP, errIP = pcall(function()
     end)
 
     local gItem = tankeTab:AddLeftGroupbox({ Name = "物品 ESP", Icon = "box" })
-    gItem:CreateToggle({ Name = "显示物品", CurrentValue = false, Flag = "GZ_ON", Callback = function(v) cfg.On = v; if v then scan() else hideAll() end end })
+    local gzOnToggle = gItem:CreateToggle({ Name = "显示物品", CurrentValue = false, Flag = "GZ_ON", Callback = function(v) cfg.On = v; if v then scan() else hideAll() end end })
     gItem:CreateToggle({
         Name = "只绘制密码",
         CurrentValue = false,
@@ -4200,14 +4231,6 @@ local okIP, errIP = pcall(function()
             cfg.OnlyPass = v
             hideAll()
             if cfg.On then scan() end
-            local n = 0
-            for _ in ipairs(items) do n = n + 1 end
-            print("[ItemESP] OnlyPass=" .. tostring(v) .. "  items=" .. n)
-            local names = {}
-            for _, it in ipairs(items) do
-                if #names < 15 then names[#names + 1] = tostring(it.name) end
-            end
-            print("[ItemESP] keep: " .. table.concat(names, ", "))
         end,
     })
     gItem:CreateSlider({ Name = "显示距离", Range = { 10, 3000 }, Increment = 50, CurrentValue = 800, Flag = "GZ_RANGE", Callback = function(v) cfg.MaxDist = v end })
@@ -4220,33 +4243,39 @@ local okIP, errIP = pcall(function()
         Callback = function(opt) cfg.From = type(opt) == "table" and opt[1] or opt end,
     })
 
-    -- ===== 特殊物品 ESP =====
     gItem:CreateToggle({ Name = "雪球堆", CurrentValue = false, Flag = "GZ_SNOWPILE",
         Callback = function(v) cfg.SnowPile = v; hideAll(); if cfg.On or anySpecial() then scan() end end })
     gItem:CreateToggle({ Name = "雪球", CurrentValue = false, Flag = "GZ_SNOWTOOL",
         Callback = function(v) cfg.SnowTool = v; hideAll(); if cfg.On or anySpecial() then scan() end end })
 
-    -- ===== 精灵显示（独立分组，显示序号光柱，不含坐标）=====
+    gItem:CreateToggle({ Name = "礼物盒显示", CurrentValue = false, Flag = "GZ_PRESENT",
+        Callback = function(v) cfg.Present = v; hideAll(); if cfg.On or anySpecial() or cfg.Present then scan() end end })
+
     local gElf = tankeTab:AddRightGroupbox({ Name = "精灵显示", Icon = "map-pin" })
     gElf:CreateToggle({ Name = "显示精灵", CurrentValue = false, Flag = "GZ_COORD",
         Callback = function(v) cfg.Coords = v; if not v then pcall(clearCoordBeacons) else pcall(updateCoordBeacons) end end })
 
-    -- ===== 密码门: 内透上色(无文字) + 门名密码文字(屏幕悬浮) =====
+    if UIS then
+        UIS.InputBegan:Connect(function(input, gp)
+            if gp then return end
+            if input.KeyCode == Enum.KeyCode.F then
+                cfg.On = not cfg.On
+                pcall(function() gzOnToggle:Set(cfg.On) end)
+                if cfg.On then pcall(scan) else pcall(hideAll) end
+            end
+        end)
+    end
+
     pcall(function()
         local DCFG = { Color = false, Text = false, Fill = 0.5, MaxDist = 1000, Refresh = 1.5 }
-        -- doorStore[id] = { name, pos, part, model, hl, seen }
-        -- 用「稳定 id(名字+坐标分桶)」而不是直接拿实例当键：门被游戏重建实例时
-        -- 也能认得出是同一扇门，Highlight 挂到新实例上，不再闪断。
-        local doorStore = {}
-        local GRACE = 6            -- 一扇门消失超过 6 秒才真正移除，避免扫描漏一帧就闪没
 
-        -- 密码永久锁定：一旦扫到某扇门的密码就记下来，走远了也照样显示
-        -- （挂 getgenv，重注入也还在，同一次游戏里不会丢）
+        local doorStore = {}
+        local GRACE = 6
+
         local codeLock = getgenv().XXOO_CODE_LOCK
         if type(codeLock) ~= "table" then codeLock = {} end
         getgenv().XXOO_CODE_LOCK = codeLock
 
-        -- 清掉上一次注入残留的门高亮，避免重复叠加
         pcall(function()
             for _, d in ipairs(workspace:GetDescendants()) do
                 if d:IsA("Highlight") and d.Name == "PDoorHL" then d:Destroy() end
@@ -4262,7 +4291,7 @@ local okIP, errIP = pcall(function()
             if d:IsA("Model") then return d end
             local m = d:FindFirstAncestorOfClass("Model")
             if m then
-                -- 只认「门」这种小模型；父模型太大说明是整栋建筑，别整栋高亮
+
                 local ok, sz = pcall(function() return m:GetExtentsSize() end)
                 if ok and sz and (sz.X > 60 or sz.Y > 60 or sz.Z > 60) then
                     return d
@@ -4272,7 +4301,6 @@ local okIP, errIP = pcall(function()
             return d
         end
 
-        -- 门名中文
         local DOOR_CN = {
             ["Seed Vault"] = "种子金库", ["Cola Lab"] = "可乐实验室", ["Sector A"] = "A区",
             ["Sector B"] = "B区", ["Sector C"] = "C区", ["Book Lab"] = "图书实验室",
@@ -4312,7 +4340,7 @@ local okIP, errIP = pcall(function()
             ["Sun"] = "日", ["Neon"] = "霓虹", ["Alpha"] = "阿尔法", ["Beta"] = "贝塔",
             ["Gamma"] = "伽马", ["Delta"] = "德尔塔",
         }
-        -- 按词长从长到短，避免 "Reserve" 抢在 "Reservation" 前面
+
         local WORD_KEYS = {}
         for en in pairs(WORD_CN) do WORD_KEYS[#WORD_KEYS + 1] = en end
         table.sort(WORD_KEYS, function(a, b) return #a > #b end)
@@ -4323,7 +4351,7 @@ local okIP, errIP = pcall(function()
             for _, en in ipairs(WORD_KEYS) do out = out:gsub(en, WORD_CN[en]) end
             out = out:gsub("%s+", "")
             if out:match("[%a]") then
-                -- 还剩英文单词，至少标一下，避免看起来全是英文
+
                 return s
             end
             return out
@@ -4385,7 +4413,7 @@ local okIP, errIP = pcall(function()
                     end
                 end
             end
-            -- 只清理超过 GRACE 秒都没再扫到的门（扫描偶尔漏一两帧不会闪没）
+
             for id, rec in pairs(doorStore) do
                 if now - (rec.seen or 0) > GRACE then
                     if rec.hl then pcall(function() rec.hl:Destroy() end) end
@@ -4396,7 +4424,7 @@ local okIP, errIP = pcall(function()
 
         local function ensureHL(rec, color)
             local h = rec.hl
-            -- 门实例被游戏重建后旧 Highlight 会随模型一起没了，这里自动改挂到新实例
+
             if h and h.Parent and h.Adornee == rec.model then
                 h.FillColor = color
                 return
@@ -4427,7 +4455,6 @@ local okIP, errIP = pcall(function()
             return false
         end
 
-        -- 屏幕文字层（不贴在建筑上，纯屏幕悬浮）
         local pg = LP:FindFirstChild("PlayerGui") or LP:WaitForChild("PlayerGui")
         local tsg = pg:FindFirstChild("PDoorText")
         if tsg then tsg:Destroy() end
@@ -4468,7 +4495,7 @@ local okIP, errIP = pcall(function()
                 return
             end
             local codes = parseCodes()
-            -- 把本次读到的密码并入永久锁，之后一直用锁里的值
+
             for k, v in pairs(codes) do
                 if type(v) == "string" and v ~= "" then codeLock[k] = v end
             end
@@ -4483,7 +4510,7 @@ local okIP, errIP = pcall(function()
                         local code = codeLock[rec.name]
                         ensureHL(rec, code and Color3.fromRGB(70, 255, 120) or Color3.fromRGB(255, 120, 80))
                     end
-                    -- 不在这里立刻销毁：模型流送/重建时先留着，靠 GRACE 到期再清
+
                 end
             else
                 if anyHL() then clearHighlights() end
@@ -4544,7 +4571,7 @@ local okIP, errIP = pcall(function()
         end })
         gItem:CreateSlider({ Name = "密码门距离", Range = { 50, 2000 }, Increment = 50, CurrentValue = 1000, Flag = "PDOOR_RANGE", Callback = function(v) DCFG.MaxDist = v end })
     end)
-    -- 地堡删除
+
     local DEL = { "BunkerButtonDoor", "BunkerVaultDoor", "BunkerDoor", "Light", "BunkerKeycardDoor" }
     local function delProps() return workspace:FindFirstChild("Props") end
     local function delOne(name)
@@ -4565,7 +4592,6 @@ if not okIP then
     pcall(function() Library:Notify({ Title = "物品ESP", Content = "加载报错: " .. tostring(errIP), Type = "Error", Duration = 12 }) end)
 end
 
--- ==================== 强制夜视 (防覆盖) ====================
 local okNV, errNV = pcall(function()
     local Lighting = game:GetService("Lighting")
     local NV = { On = false }
@@ -4630,13 +4656,9 @@ SettingsTab:CreateThemeManager({ Name = "主题管理", Side = "Right" })
 Window:LoadAutoload()
 Library:Notify({ Title = SCRIPT_NAME, Content = "加载完成 "..SCRIPT_VERSION, Type = "Success", Duration = 5 })
 
--- ==========================================
--- Ouroboros UI 终极汉化补丁（补充完善版）
--- 直接粘贴到主脚本最后一行并执行
--- ==========================================
 task.spawn(function()
     local TransMap = {
-        -- 基础界面/按钮
+
         ["Search"] = "搜索",
         ["Home"] = "主页",
         ["Players"] = "在线人数",
@@ -4653,8 +4675,7 @@ task.spawn(function()
         ["features"] = "个功能",
         ["more"] = "更多",
         ["Set"] = "设置",
-        
-        -- 配置管理
+
         ["no configs yet"] = "暂无配置",
         ["Config Name:"] = "配置名称：",
         ["Type config name here..."] = "在此输入配置名称...",
@@ -4673,8 +4694,7 @@ task.spawn(function()
         ["Copy code"] = "复制代码",
         ["paste a config code..."] = "粘贴配置代码...",
         ["Import code"] = "导入代码",
-        
-        -- 主题与颜色
+
         ["Preset"] = "预设",
         ["theme name"] = "主题名称",
         ["Create"] = "创建",
@@ -4687,8 +4707,7 @@ task.spawn(function()
         ["Surface"] = "表面色",
         ["Text"] = "文本",
         ["Muted text"] = "暗色文本",
-        
-        -- 主题预设名称
+
         ["Rose"] = "玫瑰",
         ["Midnight"] = "午夜",
         ["Crimson"] = "绯红",
@@ -4709,8 +4728,7 @@ task.spawn(function()
         ["Abyss"] = "深渊",
         ["Mono"] = "单色",
         ["Halloween"] = "万圣节",
-        
-        -- 菜单与设置
+
         ["Menu"] = "菜单",
         ["Dim"] = "暗化",
         ["Transparent"] = "透明",
@@ -4723,8 +4741,7 @@ task.spawn(function()
         ["image id or url"] = "图片链接或ID",
         ["Background Opacity"] = "背景不透明度",
         ["Minimize UI on Start"] = "启动时最小化界面",
-        
-        -- 天气系统
+
         ["Weather"] = "天气",
         ["Weather Mode"] = "天气模式",
         ["Screen"] = "屏幕",
@@ -4735,16 +4752,14 @@ task.spawn(function()
         ["Sakura"] = "樱花",
         ["Fireflies"] = "萤火虫",
         ["Matrix"] = "黑客帝国",
-        
-        -- 拖拽样式
+
         ["Drag Style"] = "拖拽样式",
         ["Outline"] = "轮廓",
         ["Brackets"] = "括号",
         ["Ghost"] = "幽灵",
         ["Frame"] = "边框",
         ["Off"] = "关闭",
-        
-        -- 灵动岛
+
         ["Dynamic Island"] = "灵动岛",
         ["Show on Hover"] = "悬停显示",
         ["Always Show"] = "始终显示",
@@ -4754,42 +4769,37 @@ task.spawn(function()
 
     local function TranslateObj(obj)
         if not (obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("TextBox")) then return end
-        
+
         local function apply()
             local t = obj.Text
             if not t or t == "" then return end
-            
-            -- 1. 精确匹配
+
             if TransMap[t] then
                 obj.Text = TransMap[t]
                 return
             end
-            
-            -- 2. 正则模糊匹配：处理 "Search 27 options" 等
+
             if t:match("^Search %d+ options$") then
                 obj.Text = string.gsub(t, "Search", "搜索"):gsub("options", "个选项")
                 return
             end
-            
-            -- 3. 正则模糊匹配：处理配置管理状态 "0 saved · loaded: none · auto: none"
+
             if t:match("^%d+ saved") then
                 obj.Text = string.gsub(t, "saved", "已保存")
                 obj.Text = string.gsub(obj.Text, "loaded: none", "已加载: 无")
                 obj.Text = string.gsub(obj.Text, "auto: none", "自动: 无")
-                obj.Text = string.gsub(obj.Text, "auto: hone", "自动: 无") -- 修复原库拼写错误
+                obj.Text = string.gsub(obj.Text, "auto: hone", "自动: 无")
                 return
             end
-            
-            -- 4. Delta 提示语
+
             if t:match("Delta") and t:match("executor is supported") then
                 obj.Text = "Delta 执行器已完全兼容。"
                 return
             end
         end
-        
+
         apply()
-        
-        -- 监听文本变化，防止被原UI库刷新回英文
+
         obj:GetPropertyChangedSignal("Text"):Connect(apply)
     end
 
@@ -4806,7 +4816,7 @@ task.spawn(function()
 
     HookGui(CoreGui)
     HookGui(PlayerGui)
-    
+
     local ok, gethui = pcall(function() return gethui() end)
     if ok and gethui then
         HookGui(gethui())
