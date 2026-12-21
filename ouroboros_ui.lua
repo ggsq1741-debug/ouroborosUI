@@ -39,7 +39,6 @@ Window = Library:CreateWindow({
 
 local MainTab   = Window:CreateTab({ Name = "玩家",       Icon = "users" })
 local tankeTab   = Window:CreateTab({ Name = "新版坦克+地堡",       Icon = "car" })
-local flupTab = Window:CreateTab({ Name = "防录屏设置选项",     Icon = "rbxassetid://7733655834" })
 local qiangTab = Window:CreateTab({ Name = "枪械属性修改",     Icon = "rbxassetid://140713420056179" })
 local hunhuanTab  = Window:CreateTab({ Name = "太极魂环",       Icon = "badge" })
 local CrossTab  = Window:CreateTab({ Name = "准心",       Icon = "crosshair" })
@@ -47,10 +46,8 @@ local MusicTab  = Window:CreateTab({ Name = "音乐",       Icon = "music" })
 local SwingTab  = Window:CreateTab({ Name = "甩飞",       Icon = "wind" })
 local CarTab    = Window:CreateTab({ Name = "亚洲车王",   Icon = "car" })
 local FarmTab   = Window:CreateTab({ Name = "自动农场",   Icon = "wheat" })
-local RemoteTab = Window:CreateTab({ Name = "远程击杀",   Icon = "target" })
 local AuraTab   = Window:CreateTab({ Name = "光环",       Icon = "award" })
 local AimTab    = Window:CreateTab({ Name = "辅助瞄准",   Icon = "crosshair" })
-local RangeTab  = Window:CreateTab({ Name = "范围",       Icon = "move" })
 local SilentTab = Window:CreateTab({ Name = "子弹追踪",   Icon = "target" })
 local ESPTab    = Window:CreateTab({ Name = "ESP",        Icon = "eye" })
 local ESP2Tab   = Window:CreateTab({ Name = "ESP2",       Icon = "eye" })
@@ -234,36 +231,6 @@ LP.CharacterAdded:Connect(function() if SpinOn then task.wait(0.5); StartSpin() 
 PG_Main_R2:CreateToggle({Name="人物自转",CurrentValue=false,Flag="Spin",Callback=function(v) SpinOn=v; if v then StartSpin() else StopSpin() end end})
 PG_Main_R2:CreateSlider({Name="旋转速度",Range={30, 3000},Increment=30,CurrentValue=300,Flag="SpinSpeed",Callback=function(v) SpinSpeed=v end})
 
-local HS={Enabled=false,Size=1,Orig={}}
-local function applyHead(p)
-    if p==LP then return end
-    local c=p.Character; if not c then return end
-    local hd=c:FindFirstChild("Head"); if not hd then return end
-    if HS.Orig[p]==nil then HS.Orig[p]=hd.Size end
-    local s=HS.Size
-    pcall(function() hd.Size=Vector3.new(s,s,s); hd.CanCollide=false end)
-end
-local function restoreHead(p)
-    local c=p.Character; if not c then return end
-    local hd=c:FindFirstChild("Head"); if not hd then return end
-    local o=HS.Orig[p]
-    if o then pcall(function() hd.Size=o end) end
-end
-local function bindHead(p)
-    if p==LP then return end
-    p.CharacterAdded:Connect(function() task.wait(0.5); if HS.Enabled then applyHead(p) end end)
-end
-for _,p in ipairs(Players:GetPlayers()) do if p~=LP then bindHead(p) end end
-Players.PlayerAdded:Connect(bindHead)
-PG_Main_R2:CreateToggle({Name="修改别人头部大小",CurrentValue=false,Flag="HeadScaler",Callback=function(v)
-    HS.Enabled=v
-    if not v then for _,p in ipairs(Players:GetPlayers()) do restoreHead(p) end; return end
-    for _,p in ipairs(Players:GetPlayers()) do applyHead(p) end
-end})
-PG_Main_R2:CreateSlider({Name="头部尺寸",Range={1,100},Increment=1,CurrentValue=1,Flag="HeadSize",Callback=function(v)
-    HS.Size=v; if HS.Enabled then for _,p in ipairs(Players:GetPlayers()) do applyHead(p) end end
-end})
-
 PG_Main_R2:CreateToggle({
     Name = "取消坠落状态",
     CurrentValue = false,
@@ -380,602 +347,22 @@ if not okStatus then
     })
 end
 
-local PG_Flup_L = flupTab:AddLeftGroupbox({Name="防录屏与范围",Icon="shield"})
-local PG_Flup_R = flupTab:AddRightGroupbox({Name="参数与说明",Icon="move"})
-
-PG_Flup_L:CreateButton({
-    Name = "删除忍者图标和脚本",
-    Callback = function()
-        task.spawn(function()
-            if getgenv()._DK then N("提示", "清理脚本已在运行中", 3) return end
-            getgenv()._DK = true
-
-            local function hui()
-                if type(gethui) == "function" then
-                    local ok, r = pcall(gethui)
-                    if ok and r then return r end
-                end
-                for _, n in ipairs({"get_hidden_gui", "get_hidden_ui", "getprotectedui"}) do
-                    local f = rawget(getfenv(), n)
-                    if type(f) == "function" then
-                        local ok, r = pcall(f)
-                        if ok and r then return r end
-                    end
-                end
-                return nil
-            end
-
-            local H = hui()
-            if not H then
-                N("清理失败", "当前执行器不支持获取隐藏 UI", 4)
-                return
-            end
-
-            local function bad(c)
-                if not c:IsA("ScreenGui") then return false end
-                local n = c.Name
-                if n == "TopbarStandard" or n == "TopbarCentered" then return false end
-                if n == "NinjaManager" then return false end
-                for i = 1, #n do
-                    if string.byte(n, i) > 127 then return true end
-                end
-                return n:match("^[^%w_%s]") ~= nil
-            end
-
-            local function clean()
-                local k = 0
-                for _, c in ipairs(H:GetChildren()) do
-                    if bad(c) then
-                        pcall(function() c:Destroy() end)
-                        k = k + 1
-                    end
-                end
-                return k
-            end
-
-            local n = clean()
-            N("清理成功", "首次清理了 " .. n .. " 个隐藏 UI", 3)
-
-            H.ChildAdded:Connect(function()
-                task.wait(0.1)
-                clean()
-            end)
-
-            task.spawn(function()
-                while getgenv()._DK do
-                    task.wait(1)
-                    clean()
-                end
-            end)
-        end)
-    end,
-})
-
-local RangeA = {
-    Enabled = false, Size = 8, Transparency = 1,
-    Color = Color3.fromRGB(190,190,190), Material = Enum.Material.ForceField,
-    Camp = "全部", DebugAlpha = nil,
-}
-local RangeB = {
-    Enabled = false, Size = 8, Transparency = 0.85,
-    Color = Color3.fromRGB(190,190,190), Material = Enum.Material.Neon,
-    Camp = "全部", DebugAlpha = nil,
-}
-
-local CAMP_OPTIONS = { "全部", "仅警察", "仅辛迪加", "仅平民" }
-local CAMP_KEY = {
-    ["全部"]     = nil,
-    ["仅警察"]   = "police",
-    ["仅辛迪加"] = "syndicate",
-    ["仅平民"]   = "civilian",
-}
-
-local function getCamp(p)
-    if not p then return "civilian" end
-    local t
-    pcall(function() t = p:GetAttribute("currentTeam") end)
-    if t == "police" or t == "cop" then return "police" end
-    if t == "syndicate" or t == "gang" or t == "criminal" then return "syndicate" end
-    if type(t) == "string" and t ~= "" then
-        local low = string.lower(t)
-        if string.find(low, "police", 1, true) or string.find(low, "cop", 1, true) then return "police" end
-        if string.find(low, "syndicate", 1, true) or string.find(low, "gang", 1, true)
-           or string.find(low, "criminal", 1, true) then return "syndicate" end
-    end
-    return "civilian"
-end
-
-local function campMatch(p, camp)
-    if camp == nil or camp == "全部" then return true end
-    local want = CAMP_KEY[camp]
-    if want == nil then return true end
-    return getCamp(p) == want
-end
-
-local function effectiveTransparency(cfg)
-    if type(cfg.DebugAlpha) == "number" then
-        return math.clamp(cfg.DebugAlpha, 0, 1)
-    end
-    return cfg.Transparency
-end
-
-local RANGE_COLORS = {
-    ["透明"] = { Color = Color3.fromRGB(190,190,190), Transparency = 1,    Material = Enum.Material.ForceField },
-    ["红色"] = { Color = Color3.fromRGB(255, 60, 60), Transparency = 0.5, Material = Enum.Material.Neon },
-    ["绿色"] = { Color = Color3.fromRGB(60, 255, 60),  Transparency = 0.5, Material = Enum.Material.Neon },
-    ["蓝色"] = { Color = Color3.fromRGB(60, 120, 255), Transparency = 0.5, Material = Enum.Material.Neon },
-    ["黄色"] = { Color = Color3.fromRGB(255, 230, 60), Transparency = 0.5, Material = Enum.Material.Neon },
-    ["紫色"] = { Color = Color3.fromRGB(180, 60, 255), Transparency = 0.5, Material = Enum.Material.Neon },
-    ["白色"] = { Color = Color3.fromRGB(255, 255, 255), Transparency = 0.5, Material = Enum.Material.Neon },
-}
-local RANGE_COLOR_OPTIONS = { "透明", "红色", "绿色", "蓝色", "黄色", "紫色", "白色" }
-
-local function applyRangeColorPreset(cfg, colorName)
-    local c = RANGE_COLORS[colorName]
-    if not c then return end
-    cfg.Color        = c.Color
-    cfg.Transparency = c.Transparency
-    cfg.Material     = c.Material
-end
-
-local rangeConns = {}
-local RangeOrig  = {}
-_G.RangeWL       = _G.RangeWL or {}
-
-local function isWL(p)
-    return p ~= nil and _G.RangeWL[p.Name] == true
-end
-
-local function saveOrig(hrp)
-    if RangeOrig[hrp] then return end
-    RangeOrig[hrp] = {
-        Size         = hrp.Size,
-        Transparency = hrp.Transparency,
-        Color        = hrp.Color,
-        Material     = hrp.Material,
-        CanCollide   = hrp.CanCollide,
-    }
-end
-
-local AppliedState = {}
-local watchedRoot = setmetatable({}, { __mode = "k" })
-
-local function applyRangePart(hrp, s, cfg)
-    saveOrig(hrp)
-    local t = effectiveTransparency(cfg)
-    local c = cfg.Color or Color3.fromRGB(190,190,190)
-    local m = cfg.Material
-
-    local target = Vector3.new(s, s, s)
-    local st = AppliedState[hrp]
-    local cached = st and st.s == s and st.t == t and st.c == c and st.m == m
-
-    local actual = (hrp.Size == target)
-        and (hrp.Transparency == t)
-        and (hrp.Material == m)
-        and (hrp.CanCollide == false)
-    if cached and actual then
-        return
-    end
-    AppliedState[hrp] = { s = s, t = t, c = c, m = m }
-
-    hrp.Size         = target
-    hrp.Transparency = t
-    hrp.Color        = c
-    hrp.Material     = m
-    hrp.CanCollide   = false
-end
-
-local function resetRangePart(hrp)
-    AppliedState[hrp] = nil
-    local o = RangeOrig[hrp]
-    if not o then return end
-    hrp.Size         = o.Size
-    hrp.Transparency = o.Transparency
-    hrp.Color        = o.Color
-    hrp.Material     = o.Material
-    hrp.CanCollide   = o.CanCollide
-    RangeOrig[hrp]   = nil
-end
-
-local function applyRangeToPlayer(p, cfg)
-    if not p or p==LP or not p.Character then return end
-    local h = p.Character:FindFirstChild("HumanoidRootPart")
-    if h then pcall(applyRangePart, h, math.clamp(cfg.Size,1,100), cfg) end
-end
-
-local function resetRangeToPlayer(p)
-    if not p or p==LP or not p.Character then return end
-    local h = p.Character:FindFirstChild("HumanoidRootPart")
-    if h then pcall(resetRangePart, h) end
-end
-
-local function applyRangeAll(cfg)
-    for _,p in ipairs(Players:GetPlayers()) do
-        if p~=LP then
-            local pass = campMatch(p, cfg.Camp)
-            if cfg == RangeB then
-                pass = pass and isWL(p)
-            end
-            if pass then
-                applyRangeToPlayer(p, cfg)
-            else
-
-                resetRangeToPlayer(p)
-            end
-        end
-    end
-end
-
-local function resetRangeAll()
-    for _,p in ipairs(Players:GetPlayers()) do
-        if p~=LP then resetRangeToPlayer(p) end
-    end
-end
-
-local function applyForPlayer(p)
-    if not p or p == LP then return end
-    local ch = p.Character
-    local h = ch and ch:FindFirstChild("HumanoidRootPart")
-    if not h then return end
-
-    if not watchedRoot[h] then
-        watchedRoot[h] = true
-        pcall(function()
-            h:GetPropertyChangedSignal("Size"):Connect(function()
-                task.defer(function() applyForPlayer(p) end)
-            end)
-        end)
-    end
-
-    if RangeA.Enabled and campMatch(p, RangeA.Camp) then
-        pcall(applyRangePart, h, math.clamp(RangeA.Size,1,100), RangeA)
-    elseif RangeB.Enabled and isWL(p) and campMatch(p, RangeB.Camp) then
-        pcall(applyRangePart, h, math.clamp(RangeB.Size,1,100), RangeB)
-    else
-        pcall(resetRangePart, h)
-    end
-end
-
-local teamConns = {}
-local function bindTeamWatch(p)
-    if p == LP then return end
-    if teamConns[p] then
-        pcall(function() teamConns[p]:Disconnect() end)
-        teamConns[p] = nil
-    end
-    pcall(function()
-        teamConns[p] = p:GetAttributeChangedSignal("currentTeam"):Connect(function()
-            task.wait(0.15)
-            applyForPlayer(p)
-        end)
-    end)
-end
-
-local function bindRangePlayer(p)
-    if p == LP then return end
-    if rangeConns[p] then pcall(function() rangeConns[p]:Disconnect() end) end
-
-    rangeConns[p] = p.CharacterAdded:Connect(function()
-        task.wait(1.0)
-        applyForPlayer(p)
-        task.wait(0.8)
-        applyForPlayer(p)
-        task.wait(1.2)
-        applyForPlayer(p)
-    end)
-
-    bindTeamWatch(p)
-
-    task.spawn(function()
-        task.wait(0.4)
-        applyForPlayer(p)
-        task.wait(1.0)
-        applyForPlayer(p)
-        task.wait(1.5)
-        applyForPlayer(p)
-        task.wait(2.5)
-        applyForPlayer(p)
-    end)
-end
-
-local rangeSweep = nil
-local function startRangeSweep()
-    if rangeSweep then return end
-    rangeSweep = task.spawn(function()
-        while true do
-            task.wait(1)
-            if RangeA.Enabled or RangeB.Enabled then
-                for _,p in ipairs(Players:GetPlayers()) do
-                    if p ~= LP then applyForPlayer(p) end
-                end
-            end
-        end
-    end)
-end
-
-for _,p in ipairs(Players:GetPlayers()) do bindRangePlayer(p) end
-
-Players.PlayerAdded:Connect(function(p)
-    bindRangePlayer(p)
-    startRangeSweep()
-end)
-
-Players.PlayerRemoving:Connect(function(p)
-    if teamConns[p] then pcall(function() teamConns[p]:Disconnect() end); teamConns[p] = nil end
-    if rangeConns[p] then pcall(function() rangeConns[p]:Disconnect() end); rangeConns[p] = nil end
-    if p.Character then
-        local h = p.Character:FindFirstChild("HumanoidRootPart")
-        if h then RangeOrig[h] = nil end
-    end
-end)
-
-startRangeSweep()
-
-local function setRangeA(on)
-    if on==RangeA.Enabled then return end
-    RangeA.Enabled = on
-    if on then RangeB.Enabled=false; applyRangeAll(RangeA)
-    else resetRangeAll() end
-end
-
-local function setRangeB(on)
-    if on==RangeB.Enabled then return end
-    RangeB.Enabled = on
-    if on then
-        RangeA.Enabled = false
-        local cnt = 0
-        for _ in pairs(_G.RangeWL) do cnt=cnt+1 end
-        if cnt==0 then N("范围","白名单为空,请先勾选玩家",4) end
-        applyRangeAll(RangeB)
-    else
-        resetRangeAll()
-    end
-end
-
-PG_Flup_L:CreateToggle({
-    Name = "开启范围",
-    CurrentValue = false,
-    Flag = "Flup_BT_Enable",
-    Callback = function(state)
-        setRangeA(state)
-        if state then
-            N("范围", "已开启 · 阵营 " .. tostring(RangeA.Camp or "全部"), 3)
-        else N("范围","已关闭",3) end
-    end,
-})
-
-PG_Flup_R:CreateSlider({
-    Name = "范围大小",
-    Range = {1,100}, Increment = 1, CurrentValue = 8, Flag = "Flup_BT_Size",
-    Callback = function(value)
-        RangeA.Size = value
-        if RangeA.Enabled then applyRangeAll(RangeA) end
-    end,
-})
-
-PG_Flup_R:CreateDropdown({
-    Name = "范围颜色",
-    Options = RANGE_COLOR_OPTIONS,
-    CurrentOption = "透明",
-    AllowNone = false,
-    Flag = "Flup_BT_Color",
-    Callback = function(v)
-        applyRangeColorPreset(RangeA, v)
-        if RangeA.Enabled then applyRangeAll(RangeA) end
-        if v == "透明" then
-            N("范围颜色", "已切回透明(防录屏)", 3)
-        else
-            N("范围颜色", "已切到 " .. v .. "（全体玩家可见）", 3)
-        end
-    end,
-})
-
-PG_Flup_R:CreateDropdown({
-    Name = "生效阵营",
-    Options = CAMP_OPTIONS,
-    CurrentOption = "全部",
-    AllowNone = false,
-    Flag = "Flup_BT_Camp",
-    Callback = function(v)
-        RangeA.Camp = v
-        if RangeA.Enabled then applyRangeAll(RangeA) end
-        N("范围阵营", "防录屏范围 → " .. v, 3)
-    end,
-})
-
-PG_Flup_R:CreateToggle({
-    Name = "调试透明度",
-    CurrentValue = false,
-    Flag = "Flup_BT_DbgTgl",
-    Callback = function(on)
-        RangeA.DebugAlpha = on and 0.5 or nil
-        if RangeA.Enabled then applyRangeAll(RangeA) end
-        if on then
-            N("调试透明度", "已开启，当前 50%", 3)
-        else
-            N("调试透明度", "已关闭，回到颜色预设", 3)
-        end
-    end,
-})
-
-PG_Flup_R:CreateSlider({
-    Name = "透明度数值",
-    Range = {0,100}, Increment = 5, CurrentValue = 50,
-    Flag = "Flup_BT_DbgVal",
-    Callback = function(v)
-        if RangeA.DebugAlpha ~= nil then
-            RangeA.DebugAlpha = v / 100
-            if RangeA.Enabled then applyRangeAll(RangeA) end
-        end
-    end,
-})
-
-PG_Flup_R:CreateButton({
-    Name = "功能说明",
-    Callback = function()
-        N("防录屏/范围说明",
-          "1. 删除防录屏用于清理本地核心脚本。\n"..
-          "2. 开启范围后，敌碰撞箱放大，作用于全体玩家。\n"..
-          "3. 颜色选「透明」= 隐形防录屏；选其它颜色 = 自己看得到碰撞箱。\n"..
-          "4. 生效阵营：只放大指定阵营（仅警察 / 仅辛迪加 / 仅平民），切阵营自动还原。\n"..
-          "5. 调试透明度：开关打开后忽略颜色预设，用下方滑条自定透明度。\n"..
-          "6. 新玩家加入 / 复活 / 换阵营会自愈，无需重开开关。\n"..
-          "7. 范围 Tab 的白名单仅控制范围 Tab，不影响此处。",9)
-    end,
-})
-
-local PG_Range_L = RangeTab:AddLeftGroupbox({Name="范围",Icon="move"})
-local PG_Range_R = RangeTab:AddRightGroupbox({Name="参数",Icon="sliders"})
-
-PG_Range_L:CreateToggle({
-    Name="范围",
-    CurrentValue=false,
-    Flag="RangeOn",
-    Callback=function(v)
-        setRangeB(v)
-    end
-})
-
-PG_Range_R:CreateSlider({
-    Name="范围大小",
-    Range={1,100}, Increment=1, CurrentValue=8, Flag="RangeSz",
-    Callback=function(v)
-        RangeB.Size=v
-        if RangeB.Enabled then applyRangeAll(RangeB) end
-    end,
-})
-
-PG_Range_R:CreateDropdown({
-    Name = "范围颜色",
-    Options = RANGE_COLOR_OPTIONS,
-    CurrentOption = "透明",
-    AllowNone = false,
-    Flag = "Range_Color",
-    Callback = function(v)
-        applyRangeColorPreset(RangeB, v)
-        if RangeB.Enabled then applyRangeAll(RangeB) end
-        N("范围颜色", "白名单范围颜色 → " .. v, 3)
-    end,
-})
-
-PG_Range_R:CreateDropdown({
-    Name = "生效阵营",
-    Options = CAMP_OPTIONS,
-    CurrentOption = "全部",
-    AllowNone = false,
-    Flag = "Range_Camp",
-    Callback = function(v)
-        RangeB.Camp = v
-        if RangeB.Enabled then applyRangeAll(RangeB) end
-        N("范围阵营", "白名单范围 → " .. v, 3)
-    end,
-})
-
-PG_Range_R:CreateToggle({
-    Name = "调试透明度",
-    CurrentValue = false,
-    Flag = "Range_DbgTgl",
-    Callback = function(on)
-        RangeB.DebugAlpha = on and 0.5 or nil
-        if RangeB.Enabled then applyRangeAll(RangeB) end
-        if on then
-            N("调试透明度", "已开启，当前 50%", 3)
-        else
-            N("调试透明度", "已关闭，回到颜色预设", 3)
-        end
-    end,
-})
-
-PG_Range_R:CreateSlider({
-    Name = "透明度数值",
-    Range = {0,100}, Increment = 5, CurrentValue = 50,
-    Flag = "Range_DbgVal",
-    Callback = function(v)
-        if RangeB.DebugAlpha ~= nil then
-            RangeB.DebugAlpha = v / 100
-            if RangeB.Enabled then applyRangeAll(RangeB) end
-        end
-    end,
-})
-
-local PG_Range_WL = RangeTab:AddRightGroupbox({Name="范围白名单",Icon="shield"})
-local wlCreated = {}
-
-local function wlAdd(plr)
-    local name = plr.Name
-    if wlCreated[name] then return end
-    local dn = plr.DisplayName
-    local display = (dn ~= "" and dn ~= name)
-        and (dn .. " (@" .. name .. ")")
-        or name
-    local cur = (_G.RangeWL[name] == true)
-
-    local t = PG_Range_WL:CreateToggle({
-        Name = display,
-        CurrentValue = cur,
-        Flag = "RangeWL_" .. name,
-        Callback = function(v)
-            _G.RangeWL = _G.RangeWL or {}
-            if v then
-                _G.RangeWL[name] = true
-                if RangeA.Enabled then
-                    applyRangeToPlayer(plr, RangeA)
-                elseif RangeB.Enabled then
-                    applyRangeToPlayer(plr, RangeB)
-                end
-            else
-                _G.RangeWL[name] = nil
-                resetRangeToPlayer(plr)
-            end
-        end
-    })
-    wlCreated[name] = t
-end
-
-local function wlRemove(name)
-    local t = wlCreated[name]
-    if t then pcall(function() t:Destroy() end); wlCreated[name] = nil end
-    if _G.RangeWL then _G.RangeWL[name] = nil end
-end
-
-for _,p in ipairs(Players:GetPlayers()) do
-    if p~=LP then wlAdd(p) end
-end
-Players.PlayerAdded:Connect(function(p)
-    if p~=LP then task.wait(0.3); wlAdd(p) end
-end)
-Players.PlayerRemoving:Connect(function(p)
-    if p~=LP then wlRemove(p.Name) end
-end)
-
-PG_Range_WL:CreateButton({
-    Name="刷新白名单列表",
-    Callback=function()
-        for _,p in ipairs(Players:GetPlayers()) do
-            if p~=LP then wlAdd(p) end
-        end
-        N("范围白名单","已刷新")
-    end
-})
-
 local PG_Qiang_L1 = qiangTab:AddLeftGroupbox({Name="弹药",Icon="box"})
 local PG_Qiang_L2 = qiangTab:AddLeftGroupbox({Name="全自动",Icon="repeat"})
 local PG_Qiang_R1 = qiangTab:AddRightGroupbox({Name="射速",Icon="gauge"})
 
-local Devv, ClientTools
+local Devv, ClientTools, Objects
 pcall(function()
     Devv = require(RS:WaitForChild("Devv"))
     ClientTools = Devv.load("ClientTools")
+    Objects = Devv.load("Objects")
 end)
 
 local function getTool()
-
     if ClientTools and ClientTools.GetLocalEquippedTool then
         local okT, t = pcall(function() return ClientTools.GetLocalEquippedTool() end)
         if okT and t then return t end
     end
-
     local char = LP.Character
     return char and char:FindFirstChildOfClass("Tool") or nil
 end
@@ -987,75 +374,55 @@ local function getShooter(tool)
 end
 
 local W = {
-    InfAmmo      = false,
-    AutoData     = false,
-    AutoValue    = "自动推导",
-    RateMult     = 1,
-    RateOverride = 0,
-    UnlockFire   = false,
-    NoRecoil     = false,
-    Rapid        = false,
-    RapidPerFrame = 10,
-    SkipChamber  = true,
-    RapidStat    = 0,
+    InfAmmo       = false,
+    AutoData      = false,
+    AutoValue     = "自动推导",
+    RateMult      = 1,
+    RateOverride  = 0,   -- 秒，0 = 关
+    Rapid         = false,
+    RapidPerFrame = 4,
+    SkipChamber   = true,
+    UnlockFire    = false,
+    NoRecoil      = false,
 }
 
-local stat = { tool = "-", mode = "-", ammo = "-", shoot = "-" }
+local rateOrig = setmetatable({}, { __mode = "k" })
+local autoOrig = setmetatable({}, { __mode = "k" })
+local rapidOrig = setmetatable({}, { __mode = "k" })
 
-local rateOrigin = setmetatable({}, { __mode = "k" })
-
-local RATE_INTERVAL = {
-    "fireDebounce", "pumpFireDebounce", "fireDelay", "fireInterval",
-    "shootDelay", "shotDelay", "cooldown", "delay", "timeBetweenShots",
-    "fireTime", "cooldownTime", "delayBetweenShots",
-}
-
-local RATE_SPEED = {
-    "fireRate", "rate", "rpm", "cadence", "burstRate",
-    "shotsPerSecond", "shotsPerMinute", "roundsPerMinute", "firePerSecond",
-}
-
-local function applyRate(tbl)
-    if type(tbl) ~= "table" then return end
-    if not rateOrigin[tbl] then rateOrigin[tbl] = {} end
-    local o = rateOrigin[tbl]
-
-    for _, k in ipairs(RATE_INTERVAL) do
-        local v = tbl[k]
-        if type(v) == "number" and v > 0 then
-            if o[k] == nil then o[k] = v end
-            local target = (W.RateOverride > 0) and W.RateOverride or (o[k] / W.RateMult)
-            if target < 0.002 then target = 0.002 end
-            pcall(function() tbl[k] = target end)
-        end
+-- ===== 射速：新版 Shooter 只用 tool.fireDebounce 与 shooter.lastShot 节流 =====
+local function applyRate(tool)
+    local base = rateOrig[tool]
+    if base == nil then
+        base = tool.fireDebounce
+        if type(base) ~= "number" then return end
+        rateOrig[tool] = base
     end
-
-    for _, k in ipairs(RATE_SPEED) do
-        local v = tbl[k]
-        if type(v) == "number" and v > 0 then
-            if o[k] == nil then o[k] = v end
-            local base = o[k]
-            local perMinute = base > 60
-
-            local target
-            if W.RateOverride > 0 then
-                local perSec = 1 / math.max(W.RateOverride, 0.002)
-                target = perMinute and (perSec * 60) or perSec
-            else
-                target = base * W.RateMult
-            end
-
-            pcall(function() tbl[k] = target end)
-        end
+    local target
+    if W.RateOverride > 0 then
+        target = W.RateOverride
+    elseif W.RateMult > 1 then
+        target = base / W.RateMult
+    else
+        target = base
+    end
+    if target < 0.002 then target = 0.002 end
+    if tool.fireDebounce ~= target then
+        pcall(function() tool.fireDebounce = target end)
     end
 end
 
-local morphed = setmetatable({}, { __mode = "k" })
+local function restoreRate(tool)
+    local base = rateOrig[tool]
+    if base == nil then return end
+    pcall(function() tool.fireDebounce = base end)
+    rateOrig[tool] = nil
+end
 
+-- ===== 全自动 =====
 local AUTO_MAP = {
-    semi = "Auto", single = "Auto", pump = "Auto",
-    burst = "Auto", bolt = "Auto", boltaction = "Auto",
-    singleshot = "Auto", pumpaction = "Auto",
+    semi = "auto", single = "auto", pump = "auto", burst = "auto",
+    bolt = "auto", boltaction = "auto", singleshot = "auto", pumpaction = "auto",
 }
 
 local function resolveTarget(tool, origMode)
@@ -1063,82 +430,109 @@ local function resolveTarget(tool, origMode)
     local m = origMode or tool.fireMode
     if type(m) == "string" then
         local key = m:lower():gsub("%s", "")
-        if AUTO_MAP[key] then return AUTO_MAP[key] end
+        if AUTO_MAP[key] then return "auto" end
         if key == "auto" or key == "automatic" or key == "fullauto" then return m end
     end
-    return "Auto"
-end
-
-local function capture(tool)
-    local rec = morphed[tool]
-    if rec then return rec end
-
-    local sh = getShooter(tool)
-    rec = {
-        fireMode     = tool.fireMode,
-        isPumpAction = tool.isPumpAction,
-        stateFire    = (type(tool.toolState) == "table") and tool.toolState.fireMode or nil,
-        shooterFire  = sh and sh.fireMode or nil,
-        shooterPump  = sh and sh.isPumpAction or nil,
-        target       = nil,
-    }
-    rec.target = resolveTarget(tool, tool.fireMode)
-    morphed[tool] = rec
-    return rec
+    return "auto"
 end
 
 local function applyAuto(tool)
-    local rec = capture(tool)
-    local value = (W.AutoValue ~= "自动推导") and W.AutoValue or rec.target
-
-    if tool.fireMode ~= value then
-        pcall(function() tool.fireMode = value end)
+    local o = autoOrig[tool]
+    if not o then
+        o = {
+            fireMode = tool.fireMode,
+            isPumpAction = tool.isPumpAction,
+            stateFire = (type(tool.toolState) == "table") and tool.toolState.fireMode or nil,
+        }
+        autoOrig[tool] = o
     end
-    if tool.isPumpAction then
-        pcall(function() tool.isPumpAction = false end)
-    end
+    local value = resolveTarget(tool, o.fireMode)
+    if tool.fireMode ~= value then pcall(function() tool.fireMode = value end) end
+    if tool.isPumpAction then pcall(function() tool.isPumpAction = false end) end
     if type(tool.toolState) == "table" and tool.toolState.fireMode ~= value then
         pcall(function() tool.toolState.fireMode = value end)
     end
-
     pcall(function() tool.overrideChamber = true end)
     if type(tool.toolState) == "table" then
         pcall(function() tool.toolState.chambered = true end)
     end
-
     local sh = getShooter(tool)
     if sh then
-        if sh.fireMode ~= value then
-            pcall(function() sh.fireMode = value end)
-        end
-        if sh.isPumpAction then
-            pcall(function() sh.isPumpAction = false end)
-        end
+        if sh.fireMode ~= value then pcall(function() sh.fireMode = value end) end
+        if sh.isPumpAction then pcall(function() sh.isPumpAction = false end) end
     end
 end
 
-local function restoreOne(tool, rec)
-    pcall(function() tool.fireMode = rec.fireMode end)
-    pcall(function() tool.isPumpAction = rec.isPumpAction end)
-    if type(tool.toolState) == "table" and rec.stateFire ~= nil then
-        pcall(function() tool.toolState.fireMode = rec.stateFire end)
+local function restoreAuto(tool)
+    local o = autoOrig[tool]
+    if not o then return end
+    pcall(function() tool.fireMode = o.fireMode end)
+    pcall(function() tool.isPumpAction = o.isPumpAction end)
+    if type(tool.toolState) == "table" and o.stateFire ~= nil then
+        pcall(function() tool.toolState.fireMode = o.stateFire end)
     end
-    local sh = getShooter(tool)
-    if sh then
-        if rec.shooterFire ~= nil then pcall(function() sh.fireMode = rec.shooterFire end) end
-        if rec.shooterPump ~= nil then pcall(function() sh.isPumpAction = rec.shooterPump end) end
-    end
+    autoOrig[tool] = nil
 end
 
-local function restoreAll()
+local function restoreAllAuto()
     local list = {}
-    for tool, rec in pairs(morphed) do
-        table.insert(list, { tool = tool, rec = rec })
+    for tool in pairs(autoOrig) do table.insert(list, tool) end
+    for _, tool in ipairs(list) do restoreAuto(tool) end
+end
+
+-- ===== 瞬发：直接调 Shooter._shoot，每次都走原版封包（shotCount 自增） =====
+local function rapidPrep(tool)
+    if not W.SkipChamber then return end
+    pcall(function() tool.overrideChamber = true end)
+    if type(tool.toolState) == "table" then
+        pcall(function() tool.toolState.chambered = true end)
     end
-    for _, e in ipairs(list) do
-        if e.tool then restoreOne(e.tool, e.rec) end
-        morphed[e.tool] = nil
+end
+
+local function rapidRestore(tool)
+    local o = rapidOrig[tool]
+    if not o then return end
+    pcall(function() tool.overrideChamber = o.overrideChamber end)
+    rapidOrig[tool] = nil
+end
+
+local function rapidBurst(tool, shooter, count)
+    if type(shooter) ~= "table" or type(tool) ~= "table" then return 0 end
+    if tool.shooting ~= true then return 0 end
+    local fn = shooter._shoot
+    if type(fn) ~= "function" then return -1 end
+
+    local n = math.clamp(tonumber(count) or 1, 1, 60)
+    if not rapidOrig[tool] then
+        rapidOrig[tool] = { overrideChamber = tool.overrideChamber }
     end
+
+    local fired = 0
+    local mag = tool.ammoData and tool.ammoData.magSize
+
+    for _ = 1, n do
+        if tool.shooting ~= true then break end
+        local a = shooter.ammo
+        if type(a) == "number" and a <= 0 and not W.InfAmmo then break end
+        -- 新版节流：os.clock() - shooter.lastShot >= tool.fireDebounce
+        shooter.lastShot = 0
+        if W.SkipChamber then
+            tool.overrideChamber = true
+            if type(tool.toolState) == "table" then
+                tool.toolState.chambered = true
+            end
+        end
+        local ok = pcall(fn, shooter)
+        if not ok then break end
+        fired = fired + 1
+        if W.InfAmmo and type(mag) == "number" and mag > 0 then
+            shooter.ammo = mag
+            if type(tool.toolState) == "table" then
+                pcall(function() tool.toolState.ammo = mag end)
+            end
+        end
+    end
+    return fired
 end
 
 local function unlockShooter(sh)
@@ -1155,119 +549,34 @@ local function unlockShooter(sh)
     end
 end
 
-local rapidOrigin = setmetatable({}, { __mode = "k" })
-
-local function rapidPrep(tool, shooter)
-    if type(tool) ~= "table" then return end
-    if not rapidOrigin[tool] then
-        rapidOrigin[tool] = { overrideChamber = tool.overrideChamber }
-    end
-    if W.SkipChamber then
-        pcall(function() tool.overrideChamber = true end)
-        pcall(function()
-            if type(tool.toolState) == "table" then
-                tool.toolState.chambered = true
-            end
-        end)
-    end
-end
-
-local function rapidRestore(tool)
-    if type(tool) ~= "table" then return end
-    local o = rapidOrigin[tool]
-    if not o then return end
-    pcall(function() tool.overrideChamber = o.overrideChamber end)
-    rapidOrigin[tool] = nil
-end
-
-local function rapidBurst(tool, shooter, count)
-    if type(shooter) ~= "table" then return 0 end
-    if type(tool) ~= "table" then return 0 end
-
-    if tool.shooting ~= true then return 0 end
-
-    local fn = shooter._shoot
-    if type(fn) ~= "function" then return -1 end
-
-    local maxChamber = tonumber(count) or 1
-    if maxChamber < 1 then maxChamber = 1 end
-    if maxChamber > 60 then maxChamber = 60 end
-
-    if type(tool.toolState) == "table" and W.SkipChamber then
-        tool.toolState.chambered = true
-    end
-
-    local fired = 0
-    local mag = tool.ammoData and tool.ammoData.magSize
-
-    for i = 1, maxChamber do
-
-        if tool.shooting ~= true then break end
-
-        local a = shooter.ammo
-        if type(a) == "number" and a <= 0 and not W.InfAmmo then break end
-
-        shooter.lastShot = 0
-        if type(shooter.lastFire) == "number" then shooter.lastFire = 0 end
-        if type(tool.toolState) == "table" and W.SkipChamber then
-            tool.toolState.chambered = true
-        end
-
-        local ok = pcall(fn, shooter)
-        if not ok then break end
-        fired = fired + 1
-
-        if W.InfAmmo and type(mag) == "number" and mag > 0 then
-            shooter.ammo = mag
-            if type(tool.toolState) == "table" then
-                pcall(function() tool.toolState.ammo = mag end)
-            end
-        end
-    end
-
-    return fired
-end
-
-local wasAuto = false
-
 RunService.Heartbeat:Connect(function()
-    if wasAuto and not W.AutoData then
-        restoreAll()
-        N("全自动", "已还原所有枪械模式", 3)
-    end
-    wasAuto = W.AutoData
-
     local tool = getTool()
     if not tool then
-        stat.tool, stat.mode, stat.ammo, stat.shoot = "-", "-", "-", "-"
+        if next(autoOrig) ~= nil and not W.AutoData then restoreAllAuto() end
         return
     end
 
-    stat.tool = tool.name or "-"
-    stat.mode = tostring(tool.fireMode)
-
     if W.AutoData then
         applyAuto(tool)
+    else
+        restoreAuto(tool)
     end
 
     local rateOn = (W.RateMult ~= 1) or (W.RateOverride > 0)
     if rateOn then
         applyRate(tool)
-        applyRate(tool.ammoData)
+    else
+        restoreRate(tool)
     end
 
     local shooter = getShooter(tool)
     if not shooter then return end
 
-    stat.shoot = tostring(shooter.ammo)
-
-    if rateOn then applyRate(shooter) end
     if W.UnlockFire then unlockShooter(shooter) end
 
     if W.Rapid then
-        rapidPrep(tool, shooter)
-        local n = rapidBurst(tool, shooter, W.RapidPerFrame)
-        W.RapidStat = (type(n) == "number") and n or 0
+        rapidPrep(tool)
+        W.RapidStat = rapidBurst(tool, shooter, W.RapidPerFrame)
     else
         rapidRestore(tool)
     end
@@ -1290,14 +599,11 @@ RunService.Heartbeat:Connect(function()
     end
 
     if not W.InfAmmo then return end
-
     local mag = tool.ammoData and tool.ammoData.magSize
     if type(mag) == "number" and mag > 0 then
         pcall(function() shooter.ammo = mag end)
-        stat.ammo = tostring(mag)
     end
     pcall(function() shooter.totalAmmo = -1 end)
-
     if type(tool.toolState) == "table" then
         pcall(function()
             tool.toolState.ammo = mag or tool.toolState.ammo
@@ -1306,6 +612,7 @@ RunService.Heartbeat:Connect(function()
     end
 end)
 
+-- ===== UI =====
 PG_Qiang_L1:CreateToggle({
     Name = "无限子弹娱乐",
     CurrentValue = false,
@@ -1322,20 +629,20 @@ PG_Qiang_L2:CreateToggle({
     Flag = "W_AutoData",
     Callback = function(v)
         W.AutoData = v
-        if not v then restoreAll() end
+        if not v then restoreAllAuto() end
         N("全自动", v and "已开启" or "已关闭")
     end,
 })
 
 PG_Qiang_L2:CreateDropdown({
     Name = "模式值",
-    Options = { "自动推导", "Auto", "Automatic", "FullAuto", "AutoFire" },
+    Options = { "自动推导", "auto", "semi" },
     CurrentOption = "自动推导",
     AllowNone = false,
     Flag = "W_AutoValue",
     Callback = function(v)
         W.AutoValue = type(v) == "table" and v[1] or v
-        if W.AutoData then restoreAll() end
+        if W.AutoData then restoreAllAuto() end
     end,
 })
 
@@ -1345,7 +652,9 @@ PG_Qiang_R1:CreateSlider({
     Increment = 1,
     CurrentValue = 1,
     Flag = "W_RateMult",
-    Callback = function(v) W.RateMult = math.max(1, v) end,
+    Callback = function(v)
+        W.RateMult = math.max(1, v)
+    end,
 })
 
 PG_Qiang_R1:CreateSlider({
@@ -1380,7 +689,7 @@ PG_Qiang_R1:CreateSlider({
     Name = "每帧弹数",
     Range = { 1, 10 },
     Increment = 1,
-    CurrentValue = 10,
+    CurrentValue = 4,
     Flag = "W_RapidPerFrame",
     Callback = function(v)
         W.RapidPerFrame = math.clamp(math.floor(v), 1, 10)
@@ -1900,26 +1209,6 @@ do
     end
 end
 
-local PG_Rem_L = RemoteTab:AddLeftGroupbox({Name="远程击杀",Icon="target"})
-local PG_Rem_R = RemoteTab:AddRightGroupbox({Name="说明",Icon="info"})
-do
-    local sel="无"; local loop=false
-    local function gH(p) if p and p.Character then return p.Character:FindFirstChild("HumanoidRootPart") end end
-    local function names() local t={"无"}; for _,p in ipairs(Players:GetPlayers()) do if p~=LP then table.insert(t,p.Name) end end; return t end
-    local function tp()
-        if sel=="无" then return end
-        local mh=gH(LP); if not mh then return end
-        local t=Players:FindFirstChild(sel); local th=gH(t); if not th then return end
-        pcall(function() th.CFrame=mh.CFrame*CFrame.new(0,0,-4) end)
-    end
-    PG_Rem_L:CreateDropdown({Name="选择玩家",Options=names(),CurrentOption="无",AllowNone=false,Flag="RemoteTgt",Callback=function(v) sel=v end})
-    PG_Rem_L:CreateToggle({Name="循环传送",CurrentValue=false,Flag="RemoteLoop",Callback=function(v) loop=v end})
-    PG_Rem_L:CreateButton({Name="远程传送击杀",Callback=function() task.spawn(function() loadstring(game:HttpGet("https://raw.githubusercontent.com/ggsq1741-debug/cQ/refs/heads/main/%E8%BF%9C%E7%A8%8B%E5%87%BB%E6%9D%80.lua"))() end) end})
-    PG_Rem_R:CreateButton({Name="使用说明",Callback=function() Library:Notify({Title="说明",Content="先开ESP看名字 → 选目标 → 循环传送 → 击杀",Type="Info",Duration=8}) end})
-    RunService.RenderStepped:Connect(function() if loop and sel~="无" then tp() end end)
-    Players.PlayerRemoving:Connect(function(p) if p.Name==sel then sel="无" end end)
-end
-
 local PG_Aura_L = AuraTab:AddLeftGroupbox({Name="踩踏/逮捕",Icon="award"})
 local PG_Aura_R = AuraTab:AddRightGroupbox({Name="抓取/救援",Icon="award"})
 do
@@ -2278,8 +1567,11 @@ do
     _G.WL=_G.WL or {}
     local S={On=false,Team=false,Vis=false,Part="HumanoidRootPart",FOVR=130,ShowFOV=false,ShowTgt=false,Hit=100,FixFOV=true,TgtR=20,MaxD=500,Prio="准星最近",Wall=false,ShowTr=false,TrFromB=true,TrT=1,TrA=0.3}
     local curPart=nil
-    local tc=Drawing.new("Circle"); tc.Visible=false; tc.Thickness=2; tc.Filled=false; tc.Color=Color3.fromRGB(255,0,0)
-    local tr=Drawing.new("Line"); tr.Visible=false; tr.Thickness=1; tr.Transparency=0.3; tr.Color=Color3.fromRGB(255,0,0); tr.ZIndex=999
+    local markG=Instance.new("ScreenGui",LP:WaitForChild("PlayerGui")); markG.Name="SA_Mark"; markG.ResetOnSpawn=false; markG.IgnoreGuiInset=true; markG.DisplayOrder=9996
+    local tgtF=Instance.new("Frame",markG); tgtF.AnchorPoint=Vector2.new(0.5,0.5); tgtF.BackgroundTransparency=1; tgtF.Visible=false; tgtF.Size=UDim2.fromOffset(40,40)
+    local tgtS=Instance.new("UIStroke",tgtF); tgtS.Color=Color3.fromRGB(255,0,0); tgtS.Thickness=2; tgtS.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
+    Instance.new("UICorner",tgtF).CornerRadius=UDim.new(1,0)
+    local rayF=Instance.new("Frame",markG); rayF.AnchorPoint=Vector2.new(0.5,0.5); rayF.BackgroundColor3=Color3.fromRGB(255,0,0); rayF.BorderSizePixel=0; rayF.BackgroundTransparency=0.7; rayF.Visible=false
     local fovG=Instance.new("ScreenGui",LP:WaitForChild("PlayerGui")); fovG.Name="SA_FOV"; fovG.ResetOnSpawn=false; fovG.IgnoreGuiInset=true; fovG.Enabled=false
     local fovF=Instance.new("Frame",fovG); fovF.AnchorPoint=Vector2.new(0.5,0.5); fovF.Position=UDim2.fromScale(0.5,0.5); fovF.BackgroundTransparency=1; fovF.Size=UDim2.fromOffset(260,260)
     local fovS=Instance.new("UIStroke",fovF); fovS.ApplyStrokeMode=Enum.ApplyStrokeMode.Border; fovS.Thickness=1; fovS.Transparency=0.5; fovS.Color=Color3.fromRGB(255,0,0)
@@ -2327,8 +1619,8 @@ do
     PG_Silent_R:CreateToggle({Name="显示目标指示器",CurrentValue=false,Flag="SAShow",Callback=function(v) S.ShowTgt=v end})
     PG_Silent_R:CreateSlider({Name="指示器大小",Range={5,50},Increment=1,CurrentValue=20,Flag="SAShowR",Callback=function(v) S.TgtR=v end})
     PG_Silent_R:CreateToggle({Name="显示瞄准射线",CurrentValue=false,Flag="SATr",Callback=function(v) S.ShowTr=v end})
-    PG_Silent_R:CreateSlider({Name="射线粗细",Range={1,10},Increment=1,CurrentValue=1,Flag="SATrT",Callback=function(v) S.TrT=v; tr.Thickness=v end})
-    PG_Silent_R:CreateSlider({Name="射线透明度",Range={0,1},Increment=0.05,CurrentValue=0.3,Flag="SATrA",Callback=function(v) S.TrA=v; tr.Transparency=v end})
+    PG_Silent_R:CreateSlider({Name="射线粗细",Range={1,10},Increment=1,CurrentValue=1,Flag="SATrT",Callback=function(v) S.TrT=v; rayF.Size=UDim2.fromOffset(rayF.Size.X.Offset,v) end})
+    PG_Silent_R:CreateSlider({Name="射线透明度",Range={0,1},Increment=0.05,CurrentValue=0.3,Flag="SATrA",Callback=function(v) S.TrA=v; rayF.BackgroundTransparency=1-v end})
 
     local created={}
     local function addWL(plr)
@@ -2363,9 +1655,10 @@ do
         curPart=nil; local tg=nil
         if S.On then tg=near() end
         if tg then local h=tg:FindFirstChildOfClass("Humanoid"); if h and h.Health>0 then curPart=tg:FindFirstChild(S.Part) or tg:FindFirstChild("HumanoidRootPart") end end
-        if tc then tc.Visible=false; if curPart and S.ShowTgt then local s,on=sp(curPart.Position); if on then tc.Visible=true; tc.Position=s; tc.Radius=S.TgtR end end end
-        tr.Visible=false
-        if curPart and S.ShowTr and S.On then local s,on=sp(curPart.Position); if on then local fr; if S.TrFromB then fr=Vector2.new(workspace.CurrentCamera.ViewportSize.X/2,workspace.CurrentCamera.ViewportSize.Y) else fr=Vector2.new(workspace.CurrentCamera.ViewportSize.X/2,workspace.CurrentCamera.ViewportSize.Y/2) end; tr.From=fr; tr.To=s; tr.Thickness=S.TrT; tr.Transparency=S.TrA; tr.Visible=true end end
+        tgtF.Visible=false
+        if curPart and S.ShowTgt then local s,on=sp(curPart.Position); if on then tgtF.Visible=true; tgtF.Position=UDim2.fromOffset(s.X,s.Y); tgtF.Size=UDim2.fromOffset(S.TgtR*2,S.TgtR*2) end end
+        rayF.Visible=false
+        if curPart and S.ShowTr and S.On then local s,on=sp(curPart.Position); if on then local vp=workspace.CurrentCamera.ViewportSize; local fx,fy; if S.TrFromB then fx,fy=vp.X/2,vp.Y else fx,fy=vp.X/2,vp.Y/2 end; local dx,dy=s.X-fx,s.Y-fy; local len=math.sqrt(dx*dx+dy*dy); if len>1 then rayF.Visible=true; rayF.Position=UDim2.fromOffset(fx+dx/2,fy+dy/2); rayF.Size=UDim2.fromOffset(len,S.TrT); rayF.Rotation=math.deg(math.atan2(dy,dx)); rayF.BackgroundTransparency=1-S.TrA end end end
         if fovG.Enabled then if S.FixFOV then fovF.Position=UDim2.fromScale(0.5,0.5) else local m=UIS:GetMouseLocation(); fovF.Position=UDim2.fromOffset(m.X,m.Y) end end
     end)
     local oldNC
@@ -2374,7 +1667,7 @@ do
         if S.On and not checkcaller() and curPart and m=="Raycast" then
             local a={...}
             if #a>=3 and typeof(a[2])=="Vector3" and typeof(a[3])=="Vector3" then
-                if a[3].Magnitude>=100 and math.random()<=S.Hit/100 then
+                if a[3].Magnitude>=50 and math.random()<=S.Hit/100 then
                     a[3]=(curPart.Position-a[2]).Unit*1000
                     return oldNC(unpack(a))
                 end
@@ -2470,31 +1763,59 @@ do
     local Cam=workspace.CurrentCamera
     local en,box,dist,nm,tr,hp=false,false,false,false,false,false
     local obj={}; local inited=false
+    local g=Instance.new("ScreenGui"); g.Name="ESP2_"..math.random(1000,9999); g.ResetOnSpawn=false; g.IgnoreGuiInset=true; g.DisplayOrder=9997
+    local okg=pcall(function() g.Parent=game:GetService("CoreGui") end); if not okg or not g.Parent then g.Parent=LP:WaitForChild("PlayerGui") end
     local function toS(w) local s,on=Cam:WorldToViewportPoint(w); if not on then return nil end; return Vector2.new(s.X,s.Y) end
     local function get(p) local c=p.Character; if not c then return nil end; local h=c:FindFirstChildOfClass("Humanoid"); local r=c:FindFirstChild("HumanoidRootPart") or c:FindFirstChild("UpperTorso") or c:FindFirstChild("Torso"); local hd=c:FindFirstChild("Head"); if not h or not r or not hd then return nil end; return c,h,r,hd end
     local function mk()
         local o={}
-        o.B=Drawing.new("Square"); o.B.Filled=false; o.B.Transparency=1
-        o.N=Drawing.new("Text"); o.N.Size=FS; o.N.Center=true; o.N.Outline=true; o.N.Font=Drawing.Fonts.Monospace
-        o.D=Drawing.new("Text"); o.D.Size=FS-2; o.D.Center=true; o.D.Outline=true; o.D.Font=Drawing.Fonts.Monospace
-        o.H=Drawing.new("Text"); o.H.Size=FS-2; o.H.Center=true; o.H.Outline=true; o.H.Font=Drawing.Fonts.Monospace
-        o.T=Drawing.new("Line"); o.T.Thickness=1; o.T.Transparency=0.5
+        o.B=Instance.new("Frame",g); o.B.BackgroundTransparency=1; o.B.BorderSizePixel=0; o.B.Visible=false; o.B.ZIndex=2
+        o.S=Instance.new("UIStroke",o.B); o.S.Thickness=BT; o.S.Color=Color3.fromRGB(0,255,0); o.S.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
+        o.N=Instance.new("TextLabel",g); o.N.AnchorPoint=Vector2.new(0.5,1); o.N.BackgroundTransparency=1; o.N.Font=Enum.Font.GothamBold; o.N.TextSize=14; o.N.TextStrokeTransparency=0; o.N.TextColor3=Color3.new(1,1,1); o.N.Visible=false; o.N.Size=UDim2.new(0,240,0,20); o.N.TextXAlignment=Enum.TextXAlignment.Center
+        o.D=Instance.new("TextLabel",g); o.D.AnchorPoint=Vector2.new(0.5,0); o.D.BackgroundTransparency=1; o.D.Font=Enum.Font.Gotham; o.D.TextSize=12; o.D.TextStrokeTransparency=0; o.D.TextColor3=Color3.fromRGB(200,200,200); o.D.Visible=false; o.D.Size=UDim2.new(0,240,0,16); o.D.TextXAlignment=Enum.TextXAlignment.Center
+        o.H=Instance.new("TextLabel",g); o.H.AnchorPoint=Vector2.new(0.5,0); o.H.BackgroundTransparency=1; o.H.Font=Enum.Font.Gotham; o.H.TextSize=12; o.H.TextStrokeTransparency=0; o.H.TextColor3=Color3.fromRGB(0,255,0); o.H.Visible=false; o.H.Size=UDim2.new(0,240,0,16); o.H.TextXAlignment=Enum.TextXAlignment.Center
+        o.T=Instance.new("Frame",g); o.T.AnchorPoint=Vector2.new(0.5,0.5); o.T.BackgroundColor3=Color3.fromRGB(255,255,255); o.T.BorderSizePixel=0; o.T.BackgroundTransparency=0.5; o.T.Visible=false
         return o
     end
-    local function kill(o) if not o then return end; for _,x in pairs(o) do if x and x.Remove then pcall(function() x:Remove() end) end end end
+    local function hide(o)
+        o.B.Visible=false; o.N.Visible=false; o.D.Visible=false; o.H.Visible=false; o.T.Visible=false
+    end
+    local function kill(o)
+        if not o then return end
+        for _,x in pairs({o.B,o.N,o.D,o.H}) do if x then pcall(function() x:Destroy() end) end end
+        if o.T then pcall(function() o.T:Destroy() end) end
+    end
     local function upd(p,o)
-        if p==LP then return end; local c,h,r,hd=get(p)
-        if not c or not h or h.Health<=0 then for _,x in pairs(o) do x.Visible=false end; return end
-        local d=(Cam.CFrame.Position-r.Position).Magnitude; if d>MD then for _,x in pairs(o) do x.Visible=false end; return end
-        local hpP=toS(hd.Position+Vector3.new(0,0.5,0)); local rp=toS(r.Position)
-        if not hpP or not rp then for _,x in pairs(o) do x.Visible=false end; return end
-        local ht=math.abs(hpP.Y-rp.Y)*BS; local wd=ht*0.65; ht=math.max(ht,15); wd=math.max(wd,10)
-        local tl=Vector2.new(hpP.X-wd/2,hpP.Y-ht*0.2); local br=Vector2.new(hpP.X+wd/2,tl.Y+ht)
-        if box then o.B.Visible=true; o.B.Size=br-tl; o.B.Position=tl; o.B.Thickness=BT; local pc=h.Health/h.MaxHealth; if pc>0.5 then o.B.Color=Color3.fromRGB(0,255,0) elseif pc>0.25 then o.B.Color=Color3.fromRGB(255,165,0) else o.B.Color=Color3.fromRGB(255,0,0) end else o.B.Visible=false end
-        if nm then o.N.Visible=true; o.N.Text=p.Name; o.N.Color=Color3.fromRGB(255,255,255); o.N.Position=Vector2.new(hpP.X,tl.Y-FS-2) else o.N.Visible=false end
-        if dist then o.D.Visible=true; o.D.Text=string.format("[%d m]",math.floor(d)); o.D.Color=Color3.fromRGB(200,200,200); o.D.Position=Vector2.new(hpP.X,br.Y+2) else o.D.Visible=false end
-        if hp then o.H.Visible=true; o.H.Text=string.format("HP: %d/%d",math.floor(h.Health),math.floor(h.MaxHealth)); o.H.Color=Color3.fromRGB(0,255,0); o.H.Position=Vector2.new(hpP.X,br.Y+FS+2) else o.H.Visible=false end
-        if tr then o.T.Visible=true; o.T.From=Vector2.new(Cam.ViewportSize.X/2,0); o.T.To=Vector2.new(hpP.X,br.Y); o.T.Color=Color3.fromRGB(255,255,255) else o.T.Visible=false end
+        if p==LP then return end
+        local c,h,r,hd=get(p)
+        if not c or not h or h.Health<=0 then hide(o); return end
+        local d=(Cam.CFrame.Position-r.Position).Magnitude
+        if d>MD then hide(o); return end
+        local okb,cf0,sz0=pcall(function() return c:GetBoundingBox() end)
+        if not okb or not cf0 or not sz0 then hide(o); return end
+        local minX,minY,maxX,maxY=math.huge,math.huge,-math.huge,-math.huge
+        local anyOn=false
+        for xi=-1,1,2 do for yi=-1,1,2 do for zi=-1,1,2 do
+            local wp=cf0:PointToWorldSpace(Vector3.new(xi*sz0.X/2,yi*sz0.Y/2,zi*sz0.Z/2))
+            local sp,on=Cam:WorldToViewportPoint(wp)
+            if on then anyOn=true; if sp.X<minX then minX=sp.X end; if sp.X>maxX then maxX=sp.X end; if sp.Y<minY then minY=sp.Y end; if sp.Y>maxY then maxY=sp.Y end end
+        end end end
+        if not anyOn then hide(o); return end
+        local k=BS/2.2
+        local wd=math.max(1,maxX-minX)*k
+        local hh=math.max(1,maxY-minY)*k
+        local x=(minX+maxX)/2
+        local bx=x-wd/2
+        local by=minY-(hh-math.max(1,maxY-minY))/2
+        local pc=math.clamp(h.Health/math.max(1,h.MaxHealth),0,1)
+        if box then
+            o.B.Visible=true; o.B.Position=UDim2.fromOffset(bx,by); o.B.Size=UDim2.fromOffset(wd,hh); o.S.Thickness=BT
+            if pc>0.5 then o.S.Color=Color3.fromRGB(0,255,0) elseif pc>0.25 then o.S.Color=Color3.fromRGB(255,165,0) else o.S.Color=Color3.fromRGB(255,0,0) end
+        else o.B.Visible=false end
+        if nm then o.N.Visible=true; o.N.Text=p.Name; o.N.Position=UDim2.fromOffset(x,by-FS-4) else o.N.Visible=false end
+        if dist then o.D.Visible=true; o.D.Text=string.format("[%d m]",math.floor(d)); o.D.Position=UDim2.fromOffset(x,by+hh+2) else o.D.Visible=false end
+        if hp then o.H.Visible=true; o.H.Text=string.format("HP: %d/%d",math.floor(h.Health),math.floor(h.MaxHealth)); o.H.Position=UDim2.fromOffset(x,by+hh+FS+4) else o.H.Visible=false end
+        if tr then local vp=Cam.ViewportSize; local fx,fy=vp.X/2,0; local dx,dy=x-fx,(by+hh)-fy; local len=math.sqrt(dx*dx+dy*dy); if len>1 then o.T.Visible=true; o.T.Position=UDim2.fromOffset(fx+dx/2,fy+dy/2); o.T.Size=UDim2.fromOffset(len,1); o.T.Rotation=math.deg(math.atan2(dy,dx)) else o.T.Visible=false end else o.T.Visible=false end
     end
     local function initP(p) if p==LP then return end; if obj[p] then kill(obj[p]) end; obj[p]=mk() end
     PG_ESP2_L:CreateButton({Name="初始化ESP2",Callback=function()
@@ -2504,7 +1825,7 @@ do
         RunService.RenderStepped:Connect(function() if not en then return end; for p,o in pairs(obj) do if p.Parent then pcall(upd,p,o) else kill(o); obj[p]=nil end end end)
         N("ESP2","初始化完成")
     end})
-    PG_ESP2_L:CreateToggle({Name="ESP2总开关",CurrentValue=false,Flag="ESP2On",Callback=function(v) en=v; if not v then for _,o in pairs(obj) do for _,x in pairs(o) do x.Visible=false end end end end})
+    PG_ESP2_L:CreateToggle({Name="ESP2总开关",CurrentValue=false,Flag="ESP2On",Callback=function(v) en=v; if not v then for _,o in pairs(obj) do hide(o) end end end})
     PG_ESP2_L:CreateToggle({Name="方框",CurrentValue=false,Flag="ESP2Box",Callback=function(v) box=v end})
     PG_ESP2_L:CreateToggle({Name="名字",CurrentValue=false,Flag="ESP2Name",Callback=function(v) nm=v end})
     PG_ESP2_L:CreateToggle({Name="距离",CurrentValue=false,Flag="ESP2Dist",Callback=function(v) dist=v end})
@@ -2512,7 +1833,7 @@ do
     PG_ESP2_L:CreateToggle({Name="射线",CurrentValue=false,Flag="ESP2Tr",Callback=function(v) tr=v end})
     PG_ESP2_R:CreateSlider({Name="最大距离",Range={500,5000},Increment=100,CurrentValue=1500,Flag="ESP2MaxD",Callback=function(v) MD=v end})
     PG_ESP2_R:CreateSlider({Name="方框倍数",Range={1.5,3},Increment=0.1,CurrentValue=2.2,Flag="ESP2BS",Callback=function(v) BS=v end})
-    PG_ESP2_R:CreateSlider({Name="方框粗细",Range={1,5},Increment=1,CurrentValue=1,Flag="ESP2BT",Callback=function(v) BT=v end})
+    PG_ESP2_R:CreateSlider({Name="方框粗细",Range={1,5},Increment=1,CurrentValue=1,Flag="ESP2BT",Callback=function(v) BT=v; for _,o in pairs(obj) do o.S.Thickness=v end end})
 end
 
 local PG_Item_L = ItemTab:AddLeftGroupbox({Name="变卖物",Icon="coins"})
