@@ -1,5 +1,5 @@
 local SCRIPT_NAME = "港猫的Wanted中国🇨🇳希望"
-local SCRIPT_VERSION = "v9.8.1"
+local SCRIPT_VERSION = "v10.0.1"
 
 local Library
 local Window
@@ -83,7 +83,7 @@ do
     setreadonly(m, true)
 end
 
-Library:Notify({Title="更新",Content="12/20更新了什么我也不知道",Type="Success",Duration=35})
+Library:Notify({Title="更新",Content="12/22自动农场已知的 bug 已修复",Type="Success",Duration=35})
 
 local PG_Main_L1 = MainTab:AddLeftGroupbox({Name="联系信息",Icon="info"})
 PG_Main_L1:CreateButton({Name="查看联系方式",Callback=function() Library:Notify({Title="联系方式",Content="QQ：1109337389\ndc：https://discord.gg/rEAd5RdNe",Type="Info",Duration=15}) end})
@@ -1097,7 +1097,7 @@ do
         CT=require(RS.Client.Wanted.Modules.ClientTools); CG=require(RS.Client.Wanted.Modules.ClientGizmos); CPs=require(RS.Client.Wanted.Modules.ClientProps)
         FS=Net.FireServer; IS=Net.InvokeServer
     end)
-    local NAMES={["GasStationSafe"]="加油站",["ATM"]="ATM",["Register"]="收银机",["Lootable"]="可搜",["WorldItem"]="世界物品",["WorldBag"]="世界背包",["MainCashPile"]="主钱堆",["CashPallet"]="钱托",["Cash"]="现金",["MilitaryChest"]="军需箱",["PelicanCase"]="鹈鹕箱",["WorldSafe"]="保险箱",["PC Block"]="PC",["WorldItemSpawn"]="刷新点",["Break Glass"]="打玻璃"}
+    local NAMES={["GasStationSafe"]="加油站",["ATM"]="ATM",["Register"]="收银机",["Lootable"]="可搜",["WorldItem"]="世界物品",["WorldBag"]="世界背包",["MainCashPile"]="主钱堆",["CashPallet"]="钱托",["Cash"]="现金",["MilitaryChest"]="军需箱",["PelicanCase"]="鹈鹕箱",["WorldSafe"]="保险箱",["PC Block"]="PC",["WorldItemSpawn"]="刷新点",["Break Glass"]="打玻璃",["ShippingCrate"]="货运箱"}
     local function gHRP() local c=LP.Character; return c and c:FindFirstChild("HumanoidRootPart") end
     local function gHum() local c=LP.Character; return c and c:FindFirstChildOfClass("Humanoid") end
     local function gGizmos(hrp)
@@ -1132,8 +1132,8 @@ do
         if type(g.Interact)=="function" then pcall(g.Interact,g); return true end
         return false
     end
-    local F={Enabled=false,Range=15,Opts={"GasStationSafe","ATM","Register","Lootable","WorldItem","WorldBag","MainCashPile","CashPallet","Cash","MilitaryChest","PelicanCase","WorldSafe","PC Block","WorldItemSpawn","Break Glass"}}
-    local A={Enabled=false,Opts={"GasStationSafe","ATM","Register","Lootable","WorldItem","WorldBag","MainCashPile","CashPallet","Cash","MilitaryChest","PelicanCase","WorldSafe","PC Block","WorldItemSpawn"},SellPos=Vector3.new(-2826,37,1738),BagThr=0.8}
+    local F={Enabled=false,Range=15,Opts={"GasStationSafe","ATM","Register","Lootable","WorldItem","WorldBag","MainCashPile","CashPallet","Cash","MilitaryChest","PelicanCase","WorldSafe","PC Block","WorldItemSpawn","Break Glass","ShippingCrate"}}
+    local A={Enabled=false,Opts={"GasStationSafe","ATM","Register","Lootable","WorldItem","WorldBag","MainCashPile","CashPallet","Cash","MilitaryChest","PelicanCase","WorldSafe","PC Block","WorldItemSpawn","ShippingCrate"},SellPos=Vector3.new(-2826,37,1738),BagThr=0.8}
     local SPOTS={CFrame.new(-616,42,-2855),CFrame.new(-517,66,-2836),CFrame.new(-572,42,-2865),CFrame.new(-386,617,-1193),CFrame.new(-3139,36,1638),CFrame.new(212,40,-2918),CFrame.new(-1678,181,3336),CFrame.new(-490,128,-1677),CFrame.new(-941,74,-1542),CFrame.new(-484,44,-1957),CFrame.new(1874,172,-538),CFrame.new(-1395,272,3205),CFrame.new(-1390,272,3188),CFrame.new(-3185,37,1716)}
     local function match(g,opts) for _,o in ipairs(opts) do if o==g.gizmoType then return true end; if o=="Break Glass" and g.isJewelry then return true end end; return false end
     local function tw(hrp,dur,cf) if not hrp or not hrp.Parent then return end; if not F.Enabled and not A.Enabled then return end; local t=TS:Create(hrp,TweenInfo.new(dur,Enum.EasingStyle.Linear),{CFrame=cf}); t:Play(); while t.PlaybackState==Enum.PlaybackState.Playing do if not F.Enabled and not A.Enabled then t:Cancel(); return end; task.wait(0.05) end end
@@ -1204,6 +1204,44 @@ do
     local function stopGlass() if glassConn then glassConn:Disconnect(); glassConn=nil end end
     PG_Farm_R:CreateToggle({Name="自动打玻璃",CurrentValue=false,Flag="AutoGlass",Callback=function(v) AG.Enabled=v; if v then startGlass() else stopGlass() end; N("打玻璃",v and "开" or "关") end})
     PG_Farm_R:CreateSlider({Name="打玻璃间隔",Range={0.2,5},Increment=0.1,CurrentValue=1.0,Flag="GlassInt",Callback=function(v) AG.Interval=v end})
+    -- 自动打货运箱（ShippingCrate / RareMilitaryShippingCrate 分类都是 gizmoType=ShippingCrate）
+    local AC={Enabled=false,Range=60,Interval=0.5,last=0}
+    local crateConn
+    local function crateBroken(g)
+        local gs=g.gizmoState
+        if (gs and gs.broken) or g.broken then return true end
+        local m=g.model
+        local pp=m and (m.PrimaryPart or m:FindFirstChildWhichIsA("BasePart",true))
+        if pp and pp.CanQuery==false then return true end
+        return false
+    end
+    local function openCrate(g)
+        if type(g.Interact)=="function" then pcall(g.Interact,g); return true end
+        if g.objectId and FS then pcall(function() FS("gizmoInteraction",g.objectId,"open") end); return true end
+        return false
+    end
+    local function startCrate()
+        if crateConn then return end
+        crateConn=RunService.Heartbeat:Connect(function(dt)
+            if not AC.Enabled then return end
+            AC.last=AC.last+dt
+            if AC.last<AC.Interval then return end
+            AC.last=0
+            pcall(function()
+                local h=gHRP(); if not h then return end
+                local gz=gGizmos(h)
+                local best,bd=nil,AC.Range
+                for _,g in ipairs(gz) do
+                    if g.gizmoType=="ShippingCrate" and not crateBroken(g) and g.dist<=bd then bd=g.dist; best=g end
+                end
+                if best then openCrate(best) end
+            end)
+        end)
+    end
+    local function stopCrate() if crateConn then crateConn:Disconnect(); crateConn=nil end end
+    PG_Farm_R:CreateToggle({Name="自动打货运箱",CurrentValue=false,Flag="AutoCrate",Callback=function(v) AC.Enabled=v; if v then startCrate() else stopCrate() end; N("货运箱",v and "开" or "关") end})
+    PG_Farm_R:CreateSlider({Name="货运箱距离",Range={10,400},Increment=10,CurrentValue=60,Flag="CrateRange",Callback=function(v) AC.Range=v end})
+    PG_Farm_R:CreateSlider({Name="货运箱间隔",Range={0.2,3},Increment=0.1,CurrentValue=0.5,Flag="CrateInt",Callback=function(v) AC.Interval=v end})
     for opt,label in pairs(NAMES) do
         PG_Farm_R:CreateToggle({Name=label,CurrentValue=true,Flag="Farm_"..opt,Callback=function(v) if v then if not table.find(F.Opts,opt) then table.insert(F.Opts,opt) end else for i=#F.Opts,1,-1 do if F.Opts[i]==opt then table.remove(F.Opts,i) end end end end})
     end
@@ -3595,6 +3633,8 @@ local okIP, errIP = pcall(function()
 
         local codeLock = getgenv().XXOO_CODE_LOCK
         if type(codeLock) ~= "table" then codeLock = {} end
+        -- 每次重新执行脚本 = 刷新一次，清空上个服务器/上一轮留下的旧密码，重新识别
+        for k in pairs(codeLock) do codeLock[k] = nil end
         getgenv().XXOO_CODE_LOCK = codeLock
 
         pcall(function()
@@ -3678,15 +3718,28 @@ local okIP, errIP = pcall(function()
             return out
         end
 
+        local function normName(s)
+            return (tostring(s):gsub("%s+", "")):lower()
+        end
         local function parseCodes()
+            -- 只保留当前有效代码：属性是服务端下发的真实密码，格式 "名字: 密码, 名字2: 密码2"
             local out = {}
-            local raw = LP:GetAttribute("bunkerCodes")
-            if typeof(raw) == "string" then
+            local function eat(raw)
+                if typeof(raw) ~= "string" then return end
                 for part in string.gmatch(raw, "[^,]+") do
                     local name, val = string.match(part, "^%s*(.-)%s*:%s*(.-)%s*$")
-                    if name and name ~= "" and val and val ~= "" then out[name] = val end
+                    if name and name ~= "" and val and val ~= "" then
+                        val = (val:gsub("^%s+", ""):gsub("%s+$", ""))
+                        if val ~= "" then
+                            out[name] = val
+                            out[normName(name)] = val
+                        end
+                    end
                 end
             end
+            eat(LP:GetAttribute("bunkerCodes"))
+            pcall(function() eat(workspace:GetAttribute("bunkerCodes")) end)
+            -- 兜底：拿到手里的 Code 笔记（"名字 CODE: 密码"），只补属性里没有的
             local lf = workspace:FindFirstChild("Local")
             local gz = lf and lf:FindFirstChild("Gizmos")
             if gz then
@@ -3695,12 +3748,19 @@ local okIP, errIP = pcall(function()
                     local sg = note and note:FindFirstChild("SurfaceGui")
                     local lbl = sg and sg:FindFirstChild("TextLabel")
                     if lbl and type(lbl.Text) == "string" then
-                        local name, val = lbl.Text:match("^(.-)%s+CODE:%s*([%w%-_]+)")
-                        if name and name ~= "" and out[name] == nil then out[name] = val end
+                        local name, val = lbl.Text:match("^(.-)%s+CODE:%s*(%S+)%s*$")
+                        if name and name ~= "" and val and val ~= "" and out[name] == nil then
+                            out[name] = val
+                            out[normName(name)] = val
+                        end
                     end
                 end
             end
             return out
+        end
+        local function getCode(name)
+            if not name then return nil end
+            return codeLock[name] or codeLock[normName(name)]
         end
 
         local function scanDoors()
@@ -3817,6 +3877,7 @@ local okIP, errIP = pcall(function()
             end
             local codes = parseCodes()
 
+            -- 只增不丢：解析到的新值覆盖旧值，这一帧没解析到就保留已获得的，避免离近时闪回“未获得”
             for k, v in pairs(codes) do
                 if type(v) == "string" and v ~= "" then codeLock[k] = v end
             end
@@ -3828,7 +3889,7 @@ local okIP, errIP = pcall(function()
                     local alive = rec.model and rec.model.Parent
                         and (now - (rec.seen or 0) <= GRACE)
                     if alive then
-                        local code = codeLock[rec.name]
+                        local code = getCode(rec.name)
                         ensureHL(rec, code and Color3.fromRGB(70, 255, 120) or Color3.fromRGB(255, 120, 80))
                     end
 
@@ -3854,7 +3915,7 @@ local okIP, errIP = pcall(function()
                 for i = 1, cap do
                     local s = slot(i)
                     local e = arr[i]
-                    local code = codeLock[e.rec.name]
+                    local code = getCode(e.rec.name)
                     s.lb.Text = code and (cnName(e.rec.name) .. "  密码:" .. code) or (cnName(e.rec.name) .. "  未获得")
                     s.lb.TextColor3 = code and Color3.fromRGB(120, 255, 150) or Color3.fromRGB(210, 210, 220)
                     s.lb.Position = UDim2.fromOffset(math.floor(e.sx), math.floor(e.sy - 10))
@@ -3891,6 +3952,26 @@ local okIP, errIP = pcall(function()
             end
         end })
         gItem:CreateSlider({ Name = "密码门距离", Range = { 50, 2000 }, Increment = 50, CurrentValue = 1000, Flag = "PDOOR_RANGE", Callback = function(v) DCFG.MaxDist = v end })
+        gItem:CreateButton({ Name = "重新识别密码", Callback = function()
+            for k in pairs(codeLock) do codeLock[k] = nil end
+            pcall(scanDoors)
+            N("密码", "已清空，重新识别中", 2)
+        end })
+        gItem:CreateButton({ Name = "打印当前密码(控制台)", Callback = function()
+            local codes = parseCodes()
+            local n = 0
+            for k, v in pairs(codes) do
+                if k == normName(k) then print("[密码] " .. tostring(k) .. " = " .. tostring(v)); n = n + 1 end
+            end
+            print("[密码] 共 " .. tostring(n) .. " 条")
+            N("密码", "已打印 " .. tostring(n) .. " 条", 2)
+        end })
+        -- 角色重生/换服务器后重新识别，避免拿上一轮旧码
+        pcall(function()
+            LP.CharacterAdded:Connect(function()
+                for k in pairs(codeLock) do codeLock[k] = nil end
+            end)
+        end)
     end)
 
     local DEL = { "BunkerButtonDoor", "BunkerVaultDoor", "BunkerDoor", "Light", "BunkerKeycardDoor" }
